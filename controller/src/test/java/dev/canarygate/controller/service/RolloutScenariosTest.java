@@ -3,6 +3,7 @@ package dev.canarygate.controller.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.canarygate.controller.adapters.sim.InMemoryRolloutStore;
 import dev.canarygate.controller.adapters.sim.SimWorld;
 import dev.canarygate.controller.decision.Reason;
 import dev.canarygate.controller.decision.Verdict;
@@ -49,7 +50,7 @@ class RolloutScenariosTest {
     assertThat(w.cloudRun.currentTraffic()).containsExactly(Map.entry(r.canaryRevision(), 100));
     assertThat(verdicts(w).stream().filter(v -> v == Verdict.PROMOTE)).hasSize(3);
     assertThat(verdicts(w)).doesNotContain(Verdict.ROLLBACK);
-    assertThat(w.store.lockCount()).isZero();
+    assertThat(((InMemoryRolloutStore) w.store).lockCount()).isZero();
     // initial split + 5 + 25 + 50 + 100: every shift applied exactly once
     assertThat(w.cloudRun.splitChanges()).isEqualTo(5);
   }
@@ -71,7 +72,7 @@ class RolloutScenariosTest {
     assertThat(r.finishReason()).isEqualTo(Reason.HARD_LIMIT_ERROR_RATE.name());
     assertThat(w.cloudRun.currentTraffic()).containsExactly(Map.entry(r.stableRevision(), 100));
     assertThat(w.canaryExposure(r, r.finishedAt())).isLessThan(0.06);
-    assertThat(w.store.lockCount()).isZero();
+    assertThat(((InMemoryRolloutStore) w.store).lockCount()).isZero();
   }
 
   @Test
@@ -208,7 +209,7 @@ class RolloutScenariosTest {
     assertThat(end.state()).isEqualTo(RolloutState.ROLLED_BACK);
     assertThat(end.finishReason()).isEqualTo("USER_ABORT");
     assertThat(w.cloudRun.currentTraffic()).containsOnlyKeys(r.stableRevision());
-    assertThat(w.store.lockCount()).isZero();
+    assertThat(((InMemoryRolloutStore) w.store).lockCount()).isZero();
   }
 
   @Test

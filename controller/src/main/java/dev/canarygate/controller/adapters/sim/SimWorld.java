@@ -3,6 +3,7 @@ package dev.canarygate.controller.adapters.sim;
 import dev.canarygate.controller.decision.Decision;
 import dev.canarygate.controller.domain.Rollout;
 import dev.canarygate.controller.domain.RolloutConfig;
+import dev.canarygate.controller.ports.RolloutStore;
 import dev.canarygate.controller.service.DecisionLog;
 import dev.canarygate.controller.service.RolloutService;
 import java.time.Duration;
@@ -101,7 +102,7 @@ public final class SimWorld {
   public static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
 
   public final ManualClock clock = new ManualClock(START);
-  public final InMemoryRolloutStore store = new InMemoryRolloutStore();
+  public final RolloutStore store;
   public final SimCloudRun cloudRun;
   public final SimMetrics metrics;
   public final SimTaskQueue queue;
@@ -117,7 +118,13 @@ public final class SimWorld {
   private final java.util.function.Supplier<String> ids;
 
   public SimWorld(Options options) {
+    this(options, new InMemoryRolloutStore());
+  }
+
+  /** A world over a caller-supplied store, e.g. Firestore in integration tests. */
+  public SimWorld(Options options, RolloutStore store) {
     this.options = options;
+    this.store = store;
     java.util.Random idRandom = new java.util.Random(options.seed() * 7919L + 13);
     this.ids = () -> "r-" + String.format("%08x", idRandom.nextInt());
     this.cloudRun = new SimCloudRun(clock, STABLE, options.baseline(), options.startupSeconds());

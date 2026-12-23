@@ -2,6 +2,7 @@ package dev.canarygate.controller.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.canarygate.controller.adapters.sim.InMemoryRolloutStore;
 import dev.canarygate.controller.adapters.sim.SimWorld;
 import dev.canarygate.controller.domain.Rollout;
 import dev.canarygate.controller.domain.RolloutState;
@@ -245,7 +246,7 @@ class DeliveryProtocolTest {
         String label = boundary + " #" + occurrence;
         assertThat(end.state()).as(label).isEqualTo(RolloutState.COMPLETED);
         assertThat(world[0].cloudRun.splitChanges()).as(label).isEqualTo(5);
-        assertThat(world[0].store.lockCount()).as(label).isZero();
+        assertThat(((InMemoryRolloutStore) world[0].store).lockCount()).as(label).isZero();
         assertUniqueDecisionSeqs(world[0], end.id(), label);
       }
     }
@@ -271,7 +272,7 @@ class DeliveryProtocolTest {
             .containsOnlyKeys(end.stableRevision());
         // initial split, 5% shift, rollback: no shift or rollback was applied twice
         assertThat(world[0].cloudRun.splitChanges()).as(label).isEqualTo(3);
-        assertThat(world[0].store.lockCount()).as(label).isZero();
+        assertThat(((InMemoryRolloutStore) world[0].store).lockCount()).as(label).isZero();
         assertUniqueDecisionSeqs(world[0], end.id(), label);
       }
     }
