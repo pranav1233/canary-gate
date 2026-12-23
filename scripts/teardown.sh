@@ -85,4 +85,8 @@ if [ "$DELETE_PROJECT" = 1 ]; then
   confirm "Also delete the whole project $PROJECT_ID?"
   run gcloud projects delete "$PROJECT_ID" --quiet
 fi
-log "Teardown verified: nothing from Canary Gate is left."
+if [ "$DRY_RUN" = 1 ]; then
+  log "Dry run: nothing was destroyed and nothing was verified."
+else
+  log "Teardown verified: nothing from Canary Gate is left."
+fi

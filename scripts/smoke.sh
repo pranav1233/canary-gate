@@ -37,10 +37,6 @@ TOKEN="$(capture dry-run-token gcloud auth print-identity-token)"
 
 # status [AUTH] URL: the HTTP status code of a GET.
 status() {
-  if [ "$DRY_RUN" = 1 ]; then
-    if [ "$1" = auth ]; then echo 200; else echo 403; fi
-    return
-  fi
   if [ "$1" = auth ]; then
     curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" "$2"
   else
@@ -50,8 +46,12 @@ status() {
 
 log "Authentication is enforced"
 for url in "$CONTROLLER_URL" "$TARGET_URL"; do
+  if [ "$DRY_RUN" = 1 ]; then
+    echo "[dry-run] would check that GET $url/healthz without a token is refused (401 or 403)"
+    continue
+  fi
   code="$(status anon "$url/healthz")"
-  if [ "$DRY_RUN" = 1 ] || [ "$code" = 401 ] || [ "$code" = 403 ]; then
+  if [ "$code" = 401 ] || [ "$code" = 403 ]; then
     pass "no token -> $code  ($url)"
   else
     fail "no token -> $code, expected 401 or 403  ($url)"
@@ -60,6 +60,10 @@ done
 
 log "Authenticated requests are served"
 for url in "$CONTROLLER_URL/healthz" "$CONTROLLER_URL/api/v1/rollouts" "$TARGET_URL/healthz" "$TARGET_URL/api/orders/ord-1"; do
+  if [ "$DRY_RUN" = 1 ]; then
+    echo "[dry-run] would check that GET $url with a token returns 200"
+    continue
+  fi
   code="$(status auth "$url")"
   if [ "$code" = 200 ]; then pass "token -> 200  ($url)"; else fail "token -> $code, expected 200  ($url)"; fi
 done
@@ -94,7 +98,9 @@ if [ "$FULL" = 1 ]; then
   fi
 fi
 
-if [ "$FAILED" = 0 ]; then
+if [ "$DRY_RUN" = 1 ]; then
+  log "Dry run: nothing was checked and nothing was changed."
+elif [ "$FAILED" = 0 ]; then
   log "All checks passed"
 else
   die "some checks failed"
