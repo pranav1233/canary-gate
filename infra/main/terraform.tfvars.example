@@ -1,0 +1,5 @@
+# Copy to terraform.tfvars (which is git-ignored) and fill in. `scripts/setup` writes this for you.
+project_id       = "your-canary-gate-project"
+target_image     = "us-central1-docker.pkg.dev/your-canary-gate-project/canary-gate/demo-target:TAG"
+controller_image = "us-central1-docker.pkg.dev/your-canary-gate-project/canary-gate/controller:TAG"
+operator_member  = "user:you@example.com"
