@@ -153,9 +153,12 @@ resource "google_cloud_run_v2_service" "controller" {
 
 # The deterministic URL is documented behaviour, but it is what the controller is told about itself,
 # so this says so loudly if it ever stops being true.
-check "controller_url_is_the_real_one" {
+# Cloud Run serves a service at more than one URL, and `uri` reports only one of them. The controller
+# is told the deterministic one (service-PROJECTNUMBER.REGION.run.app), so that is the one that has
+# to be among the URLs Cloud Run really serves; otherwise Cloud Tasks callbacks would go nowhere.
+check "controller_url_is_served" {
   assert {
-    condition     = google_cloud_run_v2_service.controller.uri == local.controller_url
-    error_message = "Cloud Run reports ${google_cloud_run_v2_service.controller.uri} but the controller was told ${local.controller_url}. Cloud Tasks callbacks will fail until CONTROLLER_URL matches."
+    condition     = contains(google_cloud_run_v2_service.controller.urls, local.controller_url)
+    error_message = "Cloud Run serves the controller at ${join(", ", google_cloud_run_v2_service.controller.urls)} but the controller was told ${local.controller_url}. Cloud Tasks callbacks will fail until CONTROLLER_URL is one of them."
   }
 }
