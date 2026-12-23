@@ -15,10 +15,18 @@ updates:
     directory: /controller
     schedule:
       interval: weekly
+    ignore:
+      # The tag floats within Java 21 (an LTS release), so there is nothing to bump except the Java
+      # major version, which is a deliberate decision, not an automatic one.
+      - dependency-name: maven
   - package-ecosystem: docker
     directory: /target-service
     schedule:
       interval: weekly
+    ignore:
+      # The tag floats within Java 21 (an LTS release), so there is nothing to bump except the Java
+      # major version, which is a deliberate decision, not an automatic one.
+      - dependency-name: maven
   - package-ecosystem: terraform
     directory: /infra/bootstrap
     schedule:

@@ -15,7 +15,8 @@ RUN mvn -f controller/pom.xml -B -q -DskipTests -Dspotless.check.skip=true packa
 FROM gcr.io/distroless/java21-debian13:nonroot
 WORKDIR /app
 COPY --from=build /build/controller/target/controller.jar /app/app.jar
-USER nonroot
+# Numeric, so that an admission check can verify it is not root without resolving names.
+USER 65532:65532
 EXPOSE 8080
 # The profile is set by Terraform (SPRING_PROFILES_ACTIVE=gcp) on Cloud Run.
 ENTRYPOINT ["/usr/bin/java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "-jar", "/app/app.jar"]
