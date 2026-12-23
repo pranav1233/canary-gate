@@ -7,12 +7,12 @@ FROM --platform=$BUILDPLATFORM maven:3-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml pom.xml
 COPY controller/pom.xml controller/pom.xml
-RUN cd controller && mvn -B -q dependency:go-offline
+RUN mvn -f controller/pom.xml -B -q dependency:go-offline
 COPY controller/src controller/src
-RUN cd controller && mvn -B -q -DskipTests -Dspotless.check.skip=true package
+RUN mvn -f controller/pom.xml -B -q -DskipTests -Dspotless.check.skip=true package
 
 # Distroless: no shell, no package manager, runs as an unprivileged user (uid 65532).
-FROM gcr.io/distroless/java21-debian12:nonroot
+FROM gcr.io/distroless/java21-debian13:nonroot
 WORKDIR /app
 COPY --from=build /build/controller/target/controller.jar /app/app.jar
 USER nonroot

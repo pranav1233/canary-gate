@@ -7,12 +7,12 @@ FROM --platform=$BUILDPLATFORM maven:3-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml pom.xml
 COPY target-service/pom.xml target-service/pom.xml
-RUN cd target-service && mvn -B -q dependency:go-offline
+RUN mvn -f target-service/pom.xml -B -q dependency:go-offline
 COPY target-service/src target-service/src
-RUN cd target-service && mvn -B -q -DskipTests -Dspotless.check.skip=true package
+RUN mvn -f target-service/pom.xml -B -q -DskipTests -Dspotless.check.skip=true package
 
 # Distroless: no shell, no package manager, runs as an unprivileged user (uid 65532).
-FROM gcr.io/distroless/java21-debian12:nonroot
+FROM gcr.io/distroless/java21-debian13:nonroot
 WORKDIR /app
 COPY --from=build /build/target-service/target/target-service.jar /app/app.jar
 USER nonroot
