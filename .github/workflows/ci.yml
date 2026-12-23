@@ -1,0 +1,285 @@
+# Pipeline: lint -> test -> dependency and image scans -> build -> deploy.
+# The deploy job needs every other job, so a failed check blocks deployment. Deploy runs only on
+# main, only once the repository variables from `terraform output github_actions_variables` exist,
+# and authenticates with Workload Identity Federation: there is no key file or secret anywhere.
+#
+# Third-party actions are pinned to a commit SHA (the comment names the release); Dependabot
+# proposes updates.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "21"
+  TERRAFORM_VERSION: "1.17.2"
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      - name: Java formatting (google-java-format via Spotless)
+        run: mvn -B -ntp spotless:check
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - name: Terraform format and validate
+        run: |
+          terraform fmt -check -recursive -diff infra
+          for dir in infra/bootstrap infra/main; do
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done
+
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.61.0
+      - name: tflint
+        run: |
+          for dir in infra/bootstrap infra/main; do
+            (cd "$dir" && tflint --config="$GITHUB_WORKSPACE/infra/.tflint.hcl")
+          done
+
+      - name: hadolint (controller)
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: controller/Dockerfile
+      - name: hadolint (target service)
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: target-service/Dockerfile
+
+      - name: shellcheck
+        run: shellcheck -x scripts/*.sh
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -Repository PSGallery
+          $findings = Invoke-ScriptAnalyzer -Path scripts -Settings scripts/PSScriptAnalyzerSettings.psd1
+          $findings | ForEach-Object { Write-Host "$($_.Severity) $($_.RuleName) $($_.ScriptName):$($_.Line) $($_.Message)" }
+          if ($findings) { exit 1 }
+
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  test:
+    name: unit and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # The integration tests start the Firestore emulator in Docker (Testcontainers); the hosted
+      # runner has Docker. Formatting is checked in the lint job.
+      - name: mvn verify
+        run: mvn -B -ntp -Dspotless.check.skip=true verify
+      - name: Keep the test reports when something failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+          retention-days: 7
+
+  scan:
+    name: dependency and configuration scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+      # Scanning the pom files alone cannot see versions that Spring Boot's BOM manages. A software
+      # bill of materials built from the resolved dependency graph can.
+      - name: Software bill of materials from the resolved dependencies
+        run: >
+          mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom
+          -DoutputFormat=json -DoutputName=sbom -DincludeTestScope=false
+      - name: Known vulnerabilities in dependencies (HIGH and CRITICAL with a fix available fail the build)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: sbom
+          scan-ref: target/sbom.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Misconfigurations (Terraform, Dockerfiles) and committed secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: misconfig,secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: target/sbom.json
+          retention-days: 30
+
+  dependency-review:
+    name: new dependencies in this pull request
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  images:
+    name: build and scan ${{ matrix.image }} image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [controller, demo-target]
+        include:
+          - image: controller
+            dockerfile: controller/Dockerfile
+          - image: demo-target
+            dockerfile: target-service/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build (linux/amd64, which is what Cloud Run runs)
+        run: |
+          docker build -f "${{ matrix.dockerfile }}" -t "canary-gate/${{ matrix.image }}:ci" .
+          docker save -o "${{ matrix.image }}.tar" "canary-gate/${{ matrix.image }}:ci"
+      # The scanned bytes are the deployed bytes: the deploy job loads this same tar.
+      - name: Image vulnerabilities (HIGH and CRITICAL with a fix available fail the build)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          input: ${{ matrix.image }}.tar
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: The image must not run as root
+        run: |
+          user="$(docker image inspect --format '{{.Config.User}}' "canary-gate/${{ matrix.image }}:ci")"
+          echo "image user: $user"
+          case "$user" in ""|0|root|0:*|root:*) echo "image runs as root" >&2; exit 1 ;; esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.image }}
+          path: ${{ matrix.image }}.tar
+          retention-days: 1
+
+  deploy:
+    name: deploy the controller
+    needs: [lint, test, scan, images]
+    # Skipped (not failed) until the repository variables exist, and never on pull requests.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # the OIDC token that Workload Identity Federation exchanges
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      REPOSITORY: ${{ vars.GCP_IMAGE_REPOSITORY }}
+      CONTROLLER_SERVICE: ${{ vars.GCP_CONTROLLER_SERVICE }}
+      CONTROLLER_URL: ${{ vars.GCP_CONTROLLER_URL }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+          merge-multiple: true
+      - name: Load the images that were scanned
+        run: |
+          docker load -i controller.tar
+          docker load -i demo-target.tar
+
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Push both images
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          for image in controller demo-target; do
+            docker tag "canary-gate/${image}:ci" "${REPOSITORY}/${image}:${GITHUB_SHA}"
+            docker push "${REPOSITORY}/${image}:${GITHUB_SHA}"
+            docker image inspect --format '{{index .RepoDigests 0}}' "${REPOSITORY}/${image}:${GITHUB_SHA}" \
+              > "${image}.ref"
+          done
+
+      # By digest, so the revision runs exactly the bytes that were scanned. Terraform ignores the
+      # image of this service, so it does not undo this.
+      - name: Deploy the controller
+        run: |
+          gcloud run services update "$CONTROLLER_SERVICE" \
+            --project "$PROJECT" --region "$REGION" --image "$(cat controller.ref)"
+          echo "Controller image: $(cat controller.ref)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Demo target image, for the next release: $(cat demo-target.ref)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ID token for calling the controller
+        id: idtoken
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
+          token_format: id_token
+          id_token_audience: ${{ vars.GCP_CONTROLLER_URL }}
+          id_token_include_email: true
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Check the deployed controller
+        env:
+          ID_TOKEN: ${{ steps.idtoken.outputs.id_token }}
+        run: |
+          anonymous="$(curl -s -o /dev/null -w '%{http_code}' "$CONTROLLER_URL/healthz")"
+          authenticated="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ID_TOKEN" "$CONTROLLER_URL/healthz")"
+          echo "without a token: $anonymous (want 401 or 403); with a token: $authenticated (want 200)"
+          case "$anonymous" in 401|403) ;; *) echo "the controller is reachable without authentication" >&2; exit 1 ;; esac
+          [ "$authenticated" = 200 ] || { echo "the controller did not answer an authenticated request" >&2; exit 1; }

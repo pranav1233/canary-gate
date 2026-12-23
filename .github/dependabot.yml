@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      spring-boot:
+        patterns: ["org.springframework.boot*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /controller
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /target-service
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /infra/bootstrap
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /infra/main
+    schedule:
+      interval: weekly
