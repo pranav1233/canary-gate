@@ -33,3 +33,4 @@ application_default_credentials.json
 scratch/
 eval/tmp/
 loadgen-output/
+.jqwik-database
