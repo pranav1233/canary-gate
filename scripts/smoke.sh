@@ -44,13 +44,18 @@ status() {
   fi
 }
 
+# Not /healthz: Google's front end answers that path on *.run.app itself, with its own 404 page,
+# before authentication and before the application (measured, docs/measurements.md).
+CONTROLLER_PROBE="$CONTROLLER_URL/api/v1/rollouts"
+TARGET_PROBE="$TARGET_URL/api/orders/ord-1"
+
 log "Authentication is enforced"
-for url in "$CONTROLLER_URL" "$TARGET_URL"; do
+for url in "$CONTROLLER_PROBE" "$TARGET_PROBE"; do
   if [ "$DRY_RUN" = 1 ]; then
-    echo "[dry-run] would check that GET $url/healthz without a token is refused (401 or 403)"
+    echo "[dry-run] would check that GET $url without a token is refused (401 or 403)"
     continue
   fi
-  code="$(status anon "$url/healthz")"
+  code="$(status anon "$url")"
   if [ "$code" = 401 ] || [ "$code" = 403 ]; then
     pass "no token -> $code  ($url)"
   else
@@ -59,7 +64,7 @@ for url in "$CONTROLLER_URL" "$TARGET_URL"; do
 done
 
 log "Authenticated requests are served"
-for url in "$CONTROLLER_URL/healthz" "$CONTROLLER_URL/api/v1/rollouts" "$TARGET_URL/healthz" "$TARGET_URL/api/orders/ord-1"; do
+for url in "$CONTROLLER_PROBE" "$TARGET_PROBE" "$TARGET_URL/info"; do
   if [ "$DRY_RUN" = 1 ]; then
     echo "[dry-run] would check that GET $url with a token returns 200"
     continue

@@ -44,16 +44,21 @@ function Get-Status([string]$Url, [bool]$WithToken) {
     }
 }
 
+# Not /healthz: Google's front end answers that path on *.run.app itself, with its own 404 page,
+# before authentication and before the application (measured, docs/measurements.md).
+$controllerProbe = "$controllerUrl/api/v1/rollouts"
+$targetProbe = "$targetUrl/api/orders/ord-1"
+
 Write-Step 'Authentication is enforced'
-foreach ($url in @($controllerUrl, $targetUrl)) {
-    if ($DryRun) { Write-Host "[dry-run] would check that GET $url/healthz without a token is refused (401 or 403)"; continue }
-    $code = Get-Status "$url/healthz" $false
+foreach ($url in @($controllerProbe, $targetProbe)) {
+    if ($DryRun) { Write-Host "[dry-run] would check that GET $url without a token is refused (401 or 403)"; continue }
+    $code = Get-Status $url $false
     if ($code -eq 401 -or $code -eq 403) { Write-Pass "no token -> $code  ($url)" }
     else { Write-Fail "no token -> $code, expected 401 or 403  ($url)" }
 }
 
 Write-Step 'Authenticated requests are served'
-foreach ($url in @("$controllerUrl/healthz", "$controllerUrl/api/v1/rollouts", "$targetUrl/healthz", "$targetUrl/api/orders/ord-1")) {
+foreach ($url in @($controllerProbe, $targetProbe, "$targetUrl/info")) {
     if ($DryRun) { Write-Host "[dry-run] would check that GET $url with a token returns 200"; continue }
     $code = Get-Status $url $true
     if ($code -eq 200) { Write-Pass "token -> 200  ($url)" } else { Write-Fail "token -> $code, expected 200  ($url)" }

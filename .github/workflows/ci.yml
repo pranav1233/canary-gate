@@ -278,8 +278,10 @@ jobs:
         env:
           ID_TOKEN: ${{ steps.idtoken.outputs.id_token }}
         run: |
-          anonymous="$(curl -s -o /dev/null -w '%{http_code}' "$CONTROLLER_URL/healthz")"
-          authenticated="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ID_TOKEN" "$CONTROLLER_URL/healthz")"
+          # Not /healthz: Google's front end answers that path itself (docs/measurements.md).
+          probe="$CONTROLLER_URL/api/v1/rollouts"
+          anonymous="$(curl -s -o /dev/null -w '%{http_code}' "$probe")"
+          authenticated="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ID_TOKEN" "$probe")"
           echo "without a token: $anonymous (want 401 or 403); with a token: $authenticated (want 200)"
           case "$anonymous" in 401|403) ;; *) echo "the controller is reachable without authentication" >&2; exit 1 ;; esac
           [ "$authenticated" = 200 ] || { echo "the controller did not answer an authenticated request" >&2; exit 1; }
