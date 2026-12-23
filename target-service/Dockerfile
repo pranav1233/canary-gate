@@ -1,7 +1,9 @@
 # Build context is the repository root:
 #   docker build -f target-service/Dockerfile -t demo-target .
 
-FROM maven:3-eclipse-temurin-21 AS build
+# The jar is platform independent, so build it on the machine's own platform and only the small
+# runtime stage is for the target platform (Cloud Run runs linux/amd64).
+FROM --platform=$BUILDPLATFORM maven:3-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml pom.xml
 COPY target-service/pom.xml target-service/pom.xml
