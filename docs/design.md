@@ -460,16 +460,16 @@ Known gotchas the design works around, still to be confirmed (§12): deleted Tas
 
 **Method.** `loadgen eval` runs a shuffled (seeded) list of scenarios. For each one it deploys a new revision with the scenario's faults through the real controller, drives 10 rps of open-loop traffic, waits for COMPLETED or ROLLED_BACK, and records the result. Open-loop means a slow canary cannot reduce its own request rate.
 
-**Scenario classes (fixed before the first run, frozen with the parameters):**
+**Scenario classes (fixed before the first real run; see §14 for how this differs from the approved draft):**
 
-| Class | Fault | Runs |
-|---|---|---|
-| Healthy (control) | none | 20 |
-| Bad, hard-limit path | 25% errors / +2500 ms | 5 + 5 |
-| Bad, statistical path | 5% errors / +500 ms | 5 + 5 |
-| Sub-margin | 1% errors / +10% latency | 5 + 5 |
+| Class | Fault (set on the target through `FAULT_ERROR_RATE`, `FAULT_LATENCY_MS`) | Runs | Expected |
+|---|---|---|---|
+| Healthy (control) | none | 20 | promoted |
+| Bad, hard-limit path | +25 pp errors | 10 | rolled back by the hard limit |
+| Bad, statistical path | +6 pp errors (5 runs) or +200 ms latency (5 runs) | 10 | rolled back by the statistical test |
+| Bad, subtle | +3 pp errors (5 runs) or +60 ms latency (5 runs) | 10 | the hardest case; may end in a timeout rollback |
 
-The sub-margin class is *expected* to be tolerated. It is reported separately so the margin cannot flatter the headline numbers.
+The order is a seeded shuffle (seed 42), so the same command always plans the same sequence. A release that is bad but was promoted is reported as a miss, and the next run starts from a reset service.
 
 **Measures, with definitions**
 - **Bad releases rolled back (%)**: per class, with a 95% Wilson interval. Headline "bad" means the two classes beyond the margin.
@@ -555,3 +555,22 @@ The table is cleared as each item is verified against the current documentation 
 | 13 | Commit policy | Small commits, one per logical change, directly on `main`. |
 
 **Local tooling:** JDK 21, Maven, Docker, Terraform and the gcloud CLI.
+
+---
+
+## 14. Changes since approval
+
+Recorded here so that the document and the code do not disagree silently.
+
+| # | Approved draft | What was built | Why |
+|---|---|---|---|
+| 1 | `scripts/bash/` and `scripts/powershell/` | `scripts/*.sh` and `scripts/*.ps1` side by side, sharing a `lib` file per shell | Two small directories were more structure than six files need |
+| 2 | Evaluation includes a sub-margin class (1 pp errors), "expected to be tolerated" | No such class. The subtle class is +3 pp errors or +60 ms latency | The offline simulation (`docs/simulation.md`) showed a real +1 pp regression is promoted in only about half the runs. The rest end in `TIMEOUT_INCONCLUSIVE` and roll back, because the test cannot show the difference is below the margin within the step timeout. That is a statistical-power limit, so it is listed as a limitation rather than as a scenario whose expected outcome the design cannot guarantee. No decision parameter was changed because of it. |
+| 3 | Decision 11: CI deploys the controller and starts a canary rollout of the target (dogfooding) | CI deploys the controller by image digest and checks it with and without a token. It publishes the target image but does not roll it out | A rollout needs live traffic for about 30 minutes, which a pipeline job should not hold open. The canary path is exercised by `scripts/smoke --full` and by the evaluation. |
+| 4 | Dependency scan: Trivy in filesystem mode | Trivy on a CycloneDX SBOM built from the resolved Maven dependency graph, plus Trivy filesystem mode for misconfiguration and secrets | Filesystem mode on the pom files printed "Dependency version cannot be determined" and reported 0 findings without seeing the managed versions. The SBOM lists 123 resolved components. |
+| 5 | Image scan after build | The image is built once, saved as a tar, scanned, and the same tar is what the deploy job pushes | So the scanned bytes are the deployed bytes |
+| 6 | Runtime base `distroless/java21-debian12` | `distroless/java21-debian13` | On 2026-12-23 the Debian 12 image had 18 HIGH or CRITICAL findings with a fix available (libexpat, libc6, zlib and others), which the pipeline's own scan rejects. The Debian 13 image had none. |
+| 7 | Branch protection makes the checks required | Not configured. Deploy has `needs:` on every check, so a failed check still blocks it | Commits go straight to `main` (decision 13), which required checks would prevent |
+| 8 | Dependabot for Maven, Actions and Docker | Also Terraform. It ignores the `maven` build image, whose tag floats within Java 21 | Its only proposal was Java 27, which is not an LTS release |
+
+**Still unverified in the pipeline (check at the first real deploy):** the deploy job asks Google for an ID token for the CI service account through Workload Identity Federation (`token_format: id_token`). The documented grant is `roles/iam.workloadIdentityUser`. Whether that role includes the permission to mint ID tokens was not confirmed from the documentation. If the step fails with a permission error, the fix is to also grant `roles/iam.serviceAccountTokenCreator` on that one service account.
