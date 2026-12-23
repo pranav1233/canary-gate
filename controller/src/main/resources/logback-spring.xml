@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <!-- Ordinary logs: one readable line each. -->
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss.SSS} %-5level %logger{24} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <!-- Decisions: the message is already one JSON object, so it is written unadorned. Cloud Logging
+       parses a JSON line on stdout into a structured entry, so every decision is queryable by its
+       numbers (jsonPayload.canary.n, jsonPayload.errorTest.lo, ...). -->
+  <appender name="DECISIONS" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <logger name="decision" level="INFO" additivity="false">
+    <appender-ref ref="DECISIONS"/>
+  </logger>
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+  </root>
+</configuration>

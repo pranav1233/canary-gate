@@ -101,7 +101,7 @@ public final class SimWorld {
 
   public static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
 
-  public final ManualClock clock = new ManualClock(START);
+  public final ManualClock clock;
   public final RolloutStore store;
   public final SimCloudRun cloudRun;
   public final SimMetrics metrics;
@@ -123,6 +123,12 @@ public final class SimWorld {
 
   /** A world over a caller-supplied store, e.g. Firestore in integration tests. */
   public SimWorld(Options options, RolloutStore store) {
+    this(options, store, START);
+  }
+
+  /** A world whose virtual clock starts at {@code startAt}. */
+  public SimWorld(Options options, RolloutStore store, Instant startAt) {
+    this.clock = new ManualClock(startAt);
     this.options = options;
     this.store = store;
     java.util.Random idRandom = new java.util.Random(options.seed() * 7919L + 13);

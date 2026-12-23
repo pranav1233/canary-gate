@@ -1,0 +1,28 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: canary-gate-controller
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  # "gcp" on Cloud Run (set by Terraform), "local" for a laptop run against simulators.
+  profiles:
+    default: local
+
+canarygate:
+  project: ${GOOGLE_CLOUD_PROJECT:}
+  location: ${CANARYGATE_LOCATION:us-central1}
+  services: ${CANARYGATE_SERVICES:demo-target}
+  tasks:
+    queue: ${CANARYGATE_TASKS_QUEUE:rollout-wakeups}
+    # The controller's own base URL. Set by Terraform from the deterministic Cloud Run URL.
+    audience: ${CONTROLLER_URL:}
+    target-url: ${CONTROLLER_URL:}/internal/tasks/advance
+    invoker-service-account: ${CANARYGATE_TASKS_INVOKER:}
+  local:
+    speed: ${CANARYGATE_LOCAL_SPEED:60}
