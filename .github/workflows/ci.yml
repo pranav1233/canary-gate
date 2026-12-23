@@ -73,7 +73,7 @@ jobs:
           dockerfile: target-service/Dockerfile
 
       - name: shellcheck
-        run: shellcheck -x scripts/*.sh
+        run: shellcheck -x -P SCRIPTDIR scripts/*.sh
 
       - name: PSScriptAnalyzer
         shell: pwsh
