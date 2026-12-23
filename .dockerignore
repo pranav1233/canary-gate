@@ -1,0 +1,12 @@
+*/target/
+**/.terraform/
+.git/
+.github/
+.idea/
+.vscode/
+**/*.tfstate*
+**/*.tfvars
+eval/
+docs/
+scripts/
+infra/

@@ -1,0 +1,23 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: target-service
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+
+app:
+  # K_REVISION and K_SERVICE are set by Cloud Run; the defaults apply to local runs.
+  revision: ${K_REVISION:local}
+  version: ${APP_VERSION:dev}
+
+fault:
+  error-rate: ${FAULT_ERROR_RATE:0.0}
+  latency-ms: ${FAULT_LATENCY_MS:0}
+  latency-jitter-ms: ${FAULT_LATENCY_JITTER_MS:0}
+  seed: ${FAULT_SEED:}

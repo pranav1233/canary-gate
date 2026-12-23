@@ -1,5 +1,6 @@
-# Build output
-target/
+# Build output (anchored: a Java package is also named 'target')
+/target/
+/*/target/
 *.class
 *.jar
 !.mvn/wrapper/maven-wrapper.jar
