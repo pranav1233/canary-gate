@@ -21,6 +21,7 @@
   <modules>
     <module>target-service</module>
     <module>controller</module>
+    <module>loadgen</module>
   </modules>
 
   <properties>
