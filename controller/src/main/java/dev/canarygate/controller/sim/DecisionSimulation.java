@@ -67,10 +67,24 @@ public final class DecisionSimulation {
     return s;
   }
 
+  /**
+   * The repository's docs directory, found from either the repository root or the controller
+   * module, so that the report never lands outside the repository.
+   */
+  private static Path defaultOutputDirectory() {
+    for (String candidate : new String[] {"docs", "../docs"}) {
+      if (Files.exists(Path.of(candidate, "design.md"))) {
+        return Path.of(candidate);
+      }
+    }
+    throw new IllegalStateException(
+        "docs/design.md not found from the working directory; pass --out DIRECTORY");
+  }
+
   public static void main(String[] args) throws IOException {
     int runs = 100;
     long baseSeed = 1;
-    Path out = Path.of("..", "docs");
+    Path out = defaultOutputDirectory();
     for (int i = 0; i < args.length; i++) {
       switch (args[i]) {
         case "--runs" -> runs = Integer.parseInt(args[++i]);
