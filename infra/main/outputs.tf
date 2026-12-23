@@ -44,3 +44,18 @@ output "first_target_name" {
 output "first_target_url" {
   value = google_cloud_run_v2_service.target[local.target_names[0]].uri
 }
+
+# Everything the deploy job in .github/workflows/ci.yml needs. None of it is secret (there is no key
+# file anywhere), so these are repository variables, not secrets. Null until enable_github_wif = true.
+output "github_actions_variables" {
+  description = "Repository variables for the deploy job. The README shows the one-line command that sets them."
+  value = var.enable_github_wif ? {
+    GCP_PROJECT_ID         = var.project_id
+    GCP_REGION             = var.region
+    GCP_WIF_PROVIDER       = google_iam_workload_identity_pool_provider.github[0].name
+    GCP_CI_SERVICE_ACCOUNT = google_service_account.ci[0].email
+    GCP_IMAGE_REPOSITORY   = local.registry
+    GCP_CONTROLLER_SERVICE = google_cloud_run_v2_service.controller.name
+    GCP_CONTROLLER_URL     = google_cloud_run_v2_service.controller.uri
+  } : null
+}

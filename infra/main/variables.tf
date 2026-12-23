@@ -52,12 +52,6 @@ variable "enable_github_wif" {
   default     = false
 }
 
-variable "github_repository" {
-  description = "owner/name of the repository allowed to deploy, for example pranav1233/canary-gate."
-  type        = string
-  default     = ""
-}
-
 variable "github_repository_id" {
   description = "The repository's numeric id (gh api repos/OWNER/NAME --jq .id). The pool trusts the id, not the name, because names can be re-registered by someone else."
   type        = string

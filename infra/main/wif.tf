@@ -34,6 +34,13 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"
   }
+
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[0-9]+$", var.github_repository_id))
+      error_message = "github_repository_id must be the repository's numeric id: gh api repos/OWNER/NAME --jq .id"
+    }
+  }
 }
 
 # Let that repository act as the CI identity.
