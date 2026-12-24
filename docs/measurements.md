@@ -60,9 +60,9 @@ A one-release check before the full evaluation, run as the Cloud Run Job that th
 | Where it stopped | At the first step, 5% of traffic. The canary never went further. |
 | Deciding numbers | In the window 05:10 to 05:12 UTC the canary had n=70 requests and 18 errors (25.7%), against a hard ceiling of 10%; the stable revision had n=1,130 and 0 errors |
 | What the load generator saw | 6,369 requests in total; 274 answered by the canary (4.3%), of which 65 were 5xx (23.7%, for an injected +25 pp) |
-| Decisions | 4: three WAITs (two `WINDOW_TOO_SHORT`, then the sample check) and the ROLLBACK; the first judgement came 540 s into the step, because a window needs its settle time, its soak time and the 300 s ingestion buffer before it can be read |
+| Decisions | 4, at 360, 420, 480 and 540 s into the step: WAIT `WINDOW_TOO_SHORT` twice (the evaluation window, which ends 300 s in the past, was not yet one period long), WAIT `INSUFFICIENT_SAMPLE` (canary n=47 with 12 errors, 100 needed), then ROLLBACK `HARD_LIMIT_ERROR_RATE` (canary n=70, 18 errors) |
 
-What this shows: a faulty release is caught and rolled back on the real services, and the Job's own identity is accepted by the controller and the targets. It also shows the cost of the ingestion buffer: the first read could only happen about 9 minutes after the canary started serving, so a canary at 5% served about 4.3% of all traffic for those minutes.
+What this shows: a faulty release is caught and rolled back on the real services, and the Job's own identity is accepted by the controller and the targets. It also shows what the waiting costs: the canary had been serving for minutes before the first window held enough requests to judge, and over the whole rollout the canary answered 4.3% of all requests. The canary's error rate was already visible at the third decision (12 of 47), but the hard limit needs at least 50 canary requests, so it waited one more period.
 
 What it does not show: one run. Whether the harness's four measures hold up over 50 releases is what the evaluation is for.
 
