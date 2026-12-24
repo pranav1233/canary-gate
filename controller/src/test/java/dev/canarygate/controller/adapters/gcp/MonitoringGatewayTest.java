@@ -280,10 +280,39 @@ class MonitoringGatewayTest {
         .hasMessageContaining("bucket layouts");
   }
 
+  /**
+   * What the live service really returns: scale 10, growth 1.1, 168 finite buckets, and for 339
+   * fast requests a bucket_counts array of length one, because trailing zero buckets are left out.
+   */
   @Test
-  void aBucketCountThatDoesNotMatchItsLayoutIsRefused() {
-    latencies.add(latencySeries(CANARY, exponential(), new long[] {1, 2, 3}));
-    assertThatThrownBy(this::read).isInstanceOf(MetricsUnavailableException.class);
+  void trailingZeroBucketsOmittedByCloudMonitoringAreFilledInWithZeros() {
+    Distribution.BucketOptions live =
+        Distribution.BucketOptions.newBuilder()
+            .setExponentialBuckets(
+                Distribution.BucketOptions.Exponential.newBuilder()
+                    .setNumFiniteBuckets(168)
+                    .setGrowthFactor(1.1)
+                    .setScale(10))
+            .build();
+    latencies.add(latencySeries(CANARY, live, new long[] {339}, new long[] {100, 0, 0, 4}));
+    latencies.add(latencySeries(STABLE, live, new long[] {1000}));
+
+    MetricsSnapshot s = read();
+
+    assertThat(s.canary().latency().bounds()).hasSize(169);
+    assertThat(s.canary().latency().counts()).hasSize(170);
+    assertThat(s.canary().latency().total()).isEqualTo(443);
+    assertThat(s.canary().latency().counts()[0]).isEqualTo(439);
+    assertThat(s.canary().latency().counts()[3]).isEqualTo(4);
+    assertThat(s.stable().latency().total()).isEqualTo(1000);
+  }
+
+  @Test
+  void moreBucketCountsThanTheLayoutHasIsRefused() {
+    latencies.add(latencySeries(CANARY, exponential(), new long[] {1, 2, 3, 4, 5, 6, 7}));
+    assertThatThrownBy(this::read)
+        .isInstanceOf(MetricsUnavailableException.class)
+        .hasMessageContaining("bucket counts");
   }
 
   @Test

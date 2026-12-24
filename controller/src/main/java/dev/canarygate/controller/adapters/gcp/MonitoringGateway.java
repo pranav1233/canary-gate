@@ -166,14 +166,17 @@ public class MonitoringGateway implements MetricsGateway {
         }
         inWindow(p, start, end);
         Distribution d = p.getValue().getDistributionValue();
-        if (d.getBucketCountsCount() == 0) {
+        int given = d.getBucketCountsCount();
+        if (given == 0) {
           continue; // an empty distribution carries no information
         }
         double[] bounds = bounds(d);
-        if (d.getBucketCountsCount() != bounds.length + 1) {
+        // Cloud Monitoring leaves out trailing buckets that are zero: measured on the live service,
+        // 339 fast requests came back as one count, not one per bucket (docs/measurements.md). A
+        // shorter array is therefore normal and the missing counts are zero. A longer one is not.
+        if (given > bounds.length + 1) {
           throw new MetricsUnavailableException(
-              "distribution has %d bucket counts for %d bounds"
-                  .formatted(d.getBucketCountsCount(), bounds.length));
+              "distribution has %d bucket counts for %d bounds".formatted(given, bounds.length));
         }
         if (l.bounds == null) {
           l.bounds = bounds;
@@ -182,7 +185,7 @@ public class MonitoringGateway implements MetricsGateway {
           throw new MetricsUnavailableException(
               "latency distributions have different bucket layouts");
         }
-        for (int i = 0; i < l.counts.length; i++) {
+        for (int i = 0; i < given; i++) {
           l.counts[i] += d.getBucketCounts(i);
         }
       }
