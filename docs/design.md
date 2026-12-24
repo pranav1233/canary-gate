@@ -517,14 +517,14 @@ The design must not rest on remembered API behaviour, so every external fact is 
 
 | Item | What was found | Handling | Check at |
 |---|---|---|---|
-| Metric visibility delay for Cloud Run metrics | 120 s (third-party), 180 s (Knative metric page). A figure of 240 s is also commonly quoted and is unconfirmed. | `Λ = 300 s` default, freshness gate, measure | M3 |
-| `request_latencies` bucket layout | Not found | Read `bucketOptions` from a live call | M3 |
+| Metric visibility delay for Cloud Run metrics (one live sample: about 7 s; see [measurements.md](measurements.md)) | 120 s (third-party), 180 s (Knative metric page). A figure of 240 s is also commonly quoted and is unconfirmed. | `Λ = 300 s` default, freshness gate, measure | M3 |
+| `request_latencies` bucket layout | **Measured 2026-12-24:** exponential, scale 10, growth 1.1, 168 finite buckets; trailing zero buckets are omitted from `bucketCounts` (this broke the first version of the adapter) | Read `bucketOptions` from the response; zero-fill short arrays | Done, [measurements.md](measurements.md) |
 | Cloud Tasks name de-duplication window | 1 h, 24 h and 9 days in different sources | Never reuse a name | M3 |
 | Cloud Tasks success codes, unlimited retries, max dispatch deadline | Page not read | Return 2xx for no-ops. Use a high `maxAttempts` plus the sweeper. | M3 |
 | Cloud Run v2 `etag` semantics, revision naming rule, long-running operation shape, idempotent re-submit | Page not read | Read-modify-write with retry. Name = `{service}-{rolloutId8}`. | M3 |
 | `REDUCE_SUM` over distribution metrics | Not found | Fallback: sum buckets client-side | M3 |
-| Terraform attribute names (`ignore_changes`, traffic, `deletion_protection`) | Registry pages did not render | `terraform providers schema -json` (offline, authoritative) | M1 |
-| `K_REVISION` env var in the container | Recollection | Check docs. Fallback: read from metadata. | M1 |
+| Terraform attribute names (`ignore_changes`, traffic, `deletion_protection`) | **Verified:** the stacks validated against the provider schema and applied cleanly on 2026-12-24 | None needed | Done |
+| `K_REVISION` env var in the container | **Verified 2026-12-24:** the `X-Revision` header shows the revision name | None needed | Done |
 | Budgets: permissions and "notify only" | Page not read | Run by the operator. Assume notify-only. | M1 |
 | WIF pool, Tasks queue and Firestore DB name reuse after delete | Recollection | Random name suffix | M1 |
 | Cloud Run billing granularity | Not read | Estimates marked as estimates | M5 |
@@ -574,3 +574,5 @@ Recorded here so that the document and the code do not disagree silently.
 | 8 | Dependabot for Maven, Actions and Docker | Also Terraform. It ignores the `maven` build image, whose tag floats within Java 21 | Its only proposal was Java 27, which is not an LTS release |
 
 **Still unverified in the pipeline (check at the first real deploy):** the deploy job asks Google for an ID token for the CI service account through Workload Identity Federation (`token_format: id_token`). The documented grant is `roles/iam.workloadIdentityUser`. Whether that role includes the permission to mint ID tokens was not confirmed from the documentation. If the step fails with a permission error, the fix is to also grant `roles/iam.serviceAccountTokenCreator` on that one service account.
+
+**First real deployment (2026-12-24).** Setup and the smoke test ran against a real project. Two things the design had wrong were found and fixed: Google's front end answers `/healthz` on `*.run.app` itself, so authentication cannot be checked there; and the Monitoring adapter rejected the real latency distributions because Cloud Monitoring omits trailing zero buckets. Details and the evidence are in [measurements.md](measurements.md). Terraform also needed one ordering fix to bootstrap a project that has no APIs enabled yet.

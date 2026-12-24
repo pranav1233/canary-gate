@@ -12,10 +12,12 @@ It is a small portfolio project (Java 21, Spring Boot, Firestore, Cloud Tasks, T
 |---|---|
 | Decision engine, state machine, Firestore store, GCP adapters, REST API, load generator, evaluation harness | Built. 203 automated tests pass (`mvn verify`). |
 | CI (lint, tests, scans, build) | Runs on GitHub Actions and passes on `main`. |
-| Terraform, setup / smoke / teardown scripts (Bash and PowerShell) | Written, validated (`terraform validate`, tflint, shellcheck, PSScriptAnalyzer, dry runs). **Never applied: nothing has been created in a real Google Cloud project yet.** |
+| Terraform and the setup / smoke scripts | **Applied to a real project; the smoke test passes** (authentication enforced, services answer). The PowerShell versions and `teardown` have only been dry-run. |
 | Deploy job of the pipeline | Written. Skipped until Workload Identity Federation is applied and the repository variables are set. Never run. |
-| Behaviour against real Cloud Run and Cloud Monitoring | **Not measured yet.** Metric ingestion delay, the layout of the latency histogram and several API behaviours are still assumptions, listed in [design §12](docs/design.md). |
+| Behaviour against real Cloud Run and Cloud Monitoring | **Partly measured**, see [docs/measurements.md](docs/measurements.md). Running against the real services found two real bugs (below). No rollout has run on them yet, and the metric ingestion delay is still an assumption. |
 | Evaluation results | **None yet.** The only numbers below come from an offline simulation and are labelled as such. |
+
+Two things only the real services could show, both fixed: Google's front end answers `/healthz` on `*.run.app` itself (so authentication can't be checked there), and Cloud Monitoring omits trailing zero buckets from latency distributions, which my adapter rejected as malformed and which would have made every real rollout roll back. My tests had used full-length arrays.
 
 This README is updated with measured results only after a real run, including bad ones.
 
@@ -213,6 +215,8 @@ java -jar loadgen/target/loadgen.jar report --dir eval
 
 Raw data (`results.csv`, and per run the request log, the rollout JSON and the decision records) will be committed under `eval/`, so the tables can be recomputed from it. A run can be resumed from `results.csv`.
 
+**Run it from a machine that stays awake and online for the whole run.** While measuring on a laptop, its sleep froze background processes and shifted every timestamp by minutes ([measurements](docs/measurements.md)). Six hours of that would invalidate the run.
+
 ### Offline simulation (not the evaluation)
 
 [`docs/simulation.md`](docs/simulation.md) runs the real controller code against *synthetic* metrics and simulated Cloud Run and Cloud Tasks on virtual time: 200 seeded runs per scenario, raw data in [`docs/simulation-data.csv`](docs/simulation-data.csv), reproducible with `mvn -pl controller exec:java -Dexec.args="--runs 200 --seed 1"` (same seeds, byte-identical output). It checks the logic of the rule and nothing else; real Monitoring has delay, noise and quirks that the simulator does not. Decision parameters were not tuned against it.
@@ -229,7 +233,7 @@ Two simulated rows are the costs of failing safe, and they are not hidden: with 
 
 ## Limitations
 
-- **Unmeasured against the real services.** The 300 s ingestion buffer, the layout of Cloud Monitoring's latency histogram, Cloud Tasks name de-duplication, Cloud Run's `etag` behaviour and the deterministic Cloud Run URL are assumptions with fallbacks, not facts ([design §12](docs/design.md)). The first real run will turn them into `docs/measurements.md`, and some defaults may then need to change before the evaluation is frozen.
+- **Still unmeasured.** The 300 s ingestion buffer (one live sample showed about 7 s, which is not enough to change it), Cloud Tasks name de-duplication and Cloud Run's `etag` behaviour are assumptions with fallbacks ([design §12](docs/design.md), [measurements](docs/measurements.md)). Some defaults may need to change after the first real rollouts, before the evaluation is frozen.
 - **Small regressions are slow to judge.** The test needs enough requests to be confident. At 10 requests/s and a 5% first step, a +3 pp regression usually ends in a timeout rollback, and a +1 pp one cannot be promoted reliably (see above). Promoting needs confidence that the difference is below the margin, which takes more data than rolling back.
 - **Low traffic means rollback.** A healthy release that never reaches 100 canary requests in a step is rolled back at the timeout. That is the fail-safe, and it is also a cost.
 - **A healthy release takes about half an hour**, mostly because Cloud Monitoring data arrives minutes late.
