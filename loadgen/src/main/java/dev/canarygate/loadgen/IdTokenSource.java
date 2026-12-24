@@ -35,6 +35,32 @@ public interface IdTokenSource {
             null,
             List.of("https://www.googleapis.com/auth/cloud-platform"),
             3600);
+    return fromProvider(impersonated);
+  }
+
+  /**
+   * The identity this process runs as, taken from Application Default Credentials. On a Cloud Run
+   * Job that is the job's own service account, whose tokens the metadata server signs, so nothing
+   * has to be configured or stored. The service account needs {@code run.invoker} on every service
+   * it calls.
+   */
+  static IdTokenSource adc() throws IOException {
+    GoogleCredentials credentials = GoogleCredentials.getApplicationDefault();
+    if (!(credentials instanceof IdTokenProvider provider)) {
+      throw new IOException(
+          "the Application Default Credentials ("
+              + credentials.getClass().getSimpleName()
+              + ") cannot mint ID tokens; run this on Cloud Run or use --impersonate");
+    }
+    return fromProvider(provider);
+  }
+
+  /**
+   * Wraps any ID-token provider with a per-audience cache that fetches a new token once the cached
+   * one is expired or about to expire. A long evaluation outlives a token's one-hour lifetime, so
+   * this must hold for hours, not minutes.
+   */
+  static IdTokenSource fromProvider(IdTokenProvider provider) {
     Map<String, IdTokenCredentials> byAudience = new ConcurrentHashMap<>();
     return audience -> {
       IdTokenCredentials c =
@@ -42,7 +68,7 @@ public interface IdTokenSource {
               audience,
               a ->
                   IdTokenCredentials.newBuilder()
-                      .setIdTokenProvider((IdTokenProvider) impersonated)
+                      .setIdTokenProvider(provider)
                       .setTargetAudience(a)
                       .build());
       c.refreshIfExpired(); // cached until shortly before expiry

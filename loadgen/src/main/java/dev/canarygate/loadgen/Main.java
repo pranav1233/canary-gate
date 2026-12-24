@@ -17,10 +17,10 @@ import java.util.Map;
  * Command line entry point.
  *
  * <pre>
- *   loadgen run    --url URL [--rps 10] [--duration 60] [--out requests.csv] [--impersonate SA]
+ *   loadgen run    --url URL [--rps 10] [--duration 60] [--out requests.csv] [--impersonate SA | --adc]
  *   loadgen eval   --controller URL --targets name=url[,name=url...] --image IMAGE --out DIR
  *                  [--rps 10] [--healthy 20] [--hard 10] [--statistical 10] [--subtle 10]
- *                  [--seed 42] [--impersonate SA] [--poll-seconds 10] [--timeout-minutes 180]
+ *                  [--seed 42] [--impersonate SA | --adc] [--poll-seconds 10] [--timeout-minutes 180]
  *                  [--plan] [--no-auth]
  *   loadgen report --dir DIR
  * </pre>
@@ -52,10 +52,7 @@ public final class Main {
     URI url = URI.create(a.required("url"));
     double rps = a.number("rps", 10);
     long seconds = (long) a.number("duration", 60);
-    IdTokenSource tokens =
-        a.has("impersonate")
-            ? IdTokenSource.impersonating(a.get("impersonate"))
-            : IdTokenSource.NONE;
+    IdTokenSource tokens = trafficTokens(a);
     LoadRunner.Config config =
         new LoadRunner.Config(
             url, rps, 500, (long) a.number("seed", 1), Duration.ofSeconds(30), tokens);
@@ -131,12 +128,13 @@ public final class Main {
     Files.createDirectories(out);
     writePlan(out.resolve("plan.csv"), plan);
 
+    // --adc: this process's own identity (a Cloud Run Job); otherwise the operator's, through
+    // gcloud.
     IdTokenSource controllerTokens =
-        a.flag("no-auth") ? IdTokenSource.NONE : IdTokenSource.gcloud();
-    IdTokenSource targetTokens =
-        a.has("impersonate")
-            ? IdTokenSource.impersonating(a.get("impersonate"))
-            : IdTokenSource.NONE;
+        a.flag("no-auth")
+            ? IdTokenSource.NONE
+            : a.flag("adc") ? IdTokenSource.adc() : IdTokenSource.gcloud();
+    IdTokenSource targetTokens = trafficTokens(a);
     ControllerApi api = ControllerApi.http(URI.create(a.required("controller")), controllerTokens);
 
     List<String> names = new ArrayList<>(targets.keySet());
@@ -202,6 +200,16 @@ public final class Main {
     String text = Report.render(results, facts);
     Files.writeString(dir.resolve("report.md"), text, StandardCharsets.UTF_8);
     System.out.print(text);
+  }
+
+  /** Who the traffic is sent as: the process itself, an impersonated account, or nobody. */
+  private static IdTokenSource trafficTokens(Args a) throws Exception {
+    if (a.flag("adc")) {
+      return IdTokenSource.adc();
+    }
+    return a.has("impersonate")
+        ? IdTokenSource.impersonating(a.get("impersonate"))
+        : IdTokenSource.NONE;
   }
 
   private static void usage() {
