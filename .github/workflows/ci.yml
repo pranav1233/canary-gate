@@ -71,9 +71,15 @@ jobs:
         uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
           dockerfile: target-service/Dockerfile
+      - name: hadolint (load generator)
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: loadgen/Dockerfile
 
       - name: shellcheck
-        run: shellcheck -x -P SCRIPTDIR scripts/*.sh
+        run: shellcheck -x -P SCRIPTDIR scripts/*.sh scripts/tests/*.sh
+      - name: Script tests
+        run: scripts/tests/billing_account_test.sh
 
       - name: PSScriptAnalyzer
         shell: pwsh
@@ -174,12 +180,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [controller, demo-target]
+        image: [controller, demo-target, loadgen]
         include:
           - image: controller
             dockerfile: controller/Dockerfile
           - image: demo-target
             dockerfile: target-service/Dockerfile
+          - image: loadgen
+            dockerfile: loadgen/Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

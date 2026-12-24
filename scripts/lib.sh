@@ -120,7 +120,7 @@ billing_account() {
       printf '%s' "$name"
       return
     fi
-    sleep $((attempt * 10))
+    sleep $((attempt * ${BILLING_RETRY_SECONDS:-10}))
   done
   die "could not read the billing account of project $1 (rate limited, or no access). Nothing was changed; try again in a minute."
 }
