@@ -374,7 +374,7 @@ Every Cloud Run service requires authentication (no `allUsers` invoker). Callers
 | Identity | Roles (smallest scope possible) |
 |---|---|
 | `sa-target` (runs the demo target) | None |
-| `sa-controller` (runs the controller) | `run.developer` **on the target service only**. `iam.serviceAccountUser` on `sa-target` (to deploy revisions that run as it). `cloudtasks.enqueuer` **on the queue**. `iam.serviceAccountUser` on `sa-tasks`. `monitoring.viewer` and `datastore.user` at **project level**. |
+| `sa-controller` (runs the controller) | `run.developer` **on the target service only**. `iam.serviceAccountUser` on `sa-target` (to deploy revisions that run as it). `cloudtasks.enqueuer` **on the queue**. `artifactregistry.reader` **on the image repository** (added after the first real rollout: Cloud Run's Admin API refuses to create a revision unless the caller itself may read the image). `iam.serviceAccountUser` on `sa-tasks`. `monitoring.viewer` and `datastore.user` at **project level**. |
 | `sa-tasks` (identity on Tasks and Scheduler OIDC tokens) | `run.invoker` **on the controller only** |
 | `sa-loadgen` | `run.invoker` **on the target only** |
 | Operator (a personal Google account) | `run.invoker` on the controller and the target, to call the APIs and run smoke tests |

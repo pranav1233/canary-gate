@@ -14,10 +14,10 @@ It is a small portfolio project (Java 21, Spring Boot, Firestore, Cloud Tasks, T
 | CI (lint, tests, scans, build) | Runs on GitHub Actions and passes on `main`. |
 | Terraform and the setup / smoke scripts | **Applied to a real project; the smoke test passes** (authentication enforced, services answer). The PowerShell versions and `teardown` have only been dry-run. |
 | Deploy job of the pipeline | Written. Skipped until Workload Identity Federation is applied and the repository variables are set. Never run. |
-| Behaviour against real Cloud Run and Cloud Monitoring | **Partly measured**, see [docs/measurements.md](docs/measurements.md). Running against the real services found two real bugs (below). No rollout has run on them yet, and the metric ingestion delay is still an assumption. |
+| Behaviour against real Cloud Run and Cloud Monitoring | **One healthy rollout completed on the real services** (34 minutes, 5 → 25 → 50 → 100%, 20,804 requests, no errors); see [docs/measurements.md](docs/measurements.md). No faulty release has run there yet, and the metric ingestion delay is still an assumption. |
 | Evaluation results | **None yet.** The only numbers below come from an offline simulation and are labelled as such. |
 
-Two things only the real services could show, both fixed: Google's front end answers `/healthz` on `*.run.app` itself (so authentication can't be checked there), and Cloud Monitoring omits trailing zero buckets from latency distributions, which my adapter rejected as malformed and which would have made every real rollout roll back. My tests had used full-length arrays.
+Four things only the real services could show, all fixed, and none of which my tests could see: Google's front end answers `/healthz` on `*.run.app` itself (so authentication can't be checked there); Cloud Monitoring omits trailing zero buckets from latency distributions, which my adapter rejected as malformed; Cloud Monitoring rejects a revision filter that mixes `AND` with `OR`; and Cloud Run's Admin API refuses to create a revision unless the caller can itself read the image, which the controller's service account could not. Each of the last three made a real rollout end in a rollback, which is the fail-safe doing its job, and the first two rollouts did exactly that.
 
 This README is updated with measured results only after a real run, including bad ones.
 
@@ -235,6 +235,7 @@ Two simulated rows are the costs of failing safe, and they are not hidden: with 
 
 - **Still unmeasured.** The 300 s ingestion buffer (one live sample showed about 7 s, which is not enough to change it), Cloud Tasks name de-duplication and Cloud Run's `etag` behaviour are assumptions with fallbacks ([design §12](docs/design.md), [measurements](docs/measurements.md)). Some defaults may need to change after the first real rollouts, before the evaluation is frozen.
 - **Small regressions are slow to judge.** The test needs enough requests to be confident. At 10 requests/s and a 5% first step, a +3 pp regression usually ends in a timeout rollback, and a +1 pp one cannot be promoted reliably (see above). Promoting needs confidence that the difference is below the margin, which takes more data than rolling back.
+- **Little real-world evidence yet.** One healthy release has completed on the real services. No faulty release has been run there, so every claim about catching bad releases rests on the offline simulation until the evaluation runs.
 - **Low traffic means rollback.** A healthy release that never reaches 100 canary requests in a step is rolled back at the timeout. That is the fail-safe, and it is also a cost.
 - **A healthy release takes about half an hour**, mostly because Cloud Monitoring data arrives minutes late.
 - **Only HTTP 5xx counts as an error.** 4xx are treated as the caller's fault. Requests that fail before reaching the container (rejected for authentication, or at the instance cap) may not appear in the metrics the controller reads; I have not verified this.

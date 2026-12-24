@@ -3,13 +3,15 @@
 What was measured on a real Google Cloud project (Cloud Run, Cloud Monitoring, Cloud Scheduler) on
 2026-12-23 and 2026-12-24, region `us-central1`. Each item says how it was observed. Anything not listed
 here is still an assumption (see [design §12](design.md)). This file is not the evaluation: no rollout has
-been run on the real services yet.
+been run for the evaluation yet; the first healthy rollouts are described below.
 
 ## Found by running against the real services, and fixed
 
 | What | How it was observed | Consequence |
 |---|---|---|
 | **`bucketCounts` omits trailing zero buckets.** A one-minute point with 339 fast requests came back with a `bucketCounts` array of length 1, not 170. | Reading `request_latencies` through the Monitoring API | The adapter required a full-length array and would have treated every real read as "metrics unavailable", so the controller would never have promoted anything. Fixed: a shorter array is filled with zeros, a longer one is refused (`MonitoringGatewayTest`). The earlier test used full-length arrays and could not see this. |
+| **The controller could not read its own image.** The first rollout stayed in `DEPLOYING`: Cloud Tasks got HTTP 500 from the controller 13 times, and the log showed `PERMISSION_DENIED: artifactregistry.repositories.downloadArtifacts` on the image repository. Cloud Run's Admin API checks that the caller itself may read the image, even though Cloud Run pulls it with its own service agent. | Added a read-only `artifactregistry.reader` grant for the controller on that one repository. The rollout ended `ROLLED_BACK` / `DEPLOY_TIMEOUT` without ever receiving traffic, as designed. |
+| **Monitoring rejects the revision filter.** `(revision_name="A" OR revision_name="B")` combined with `AND` on resource labels returns `INVALID_ARGUMENT: AND and OR cannot be mixed for 'resource.labels' restrictions`. | The second rollout's three metric reads failed, and it ended `ROLLED_BACK` / `METRICS_UNAVAILABLE` (the fail-safe working). Tested against the live API: `revision_name=one_of("A","B")` works and returned both revisions. The adapter uses it now, and a test forbids ` OR ` in the filter. |
 | **Google's front end answers `/healthz` itself.** On `*.run.app`, `GET /healthz` returned an HTML 404 page both without a token and with a valid one. Every other path tried (`/health`, `/readyz`, `/ping`, `/info`, the API paths) was refused with 403 without a token. | `curl` against both services | The first smoke test failed because it used `/healthz` for its authentication check. Smoke and CI now check authentication on API paths. The container's own startup probe on `/healthz` is unaffected (both revisions became Ready). |
 
 ## Verified, no change needed
@@ -29,3 +31,21 @@ been run on the real services yet.
 ## Why the first measurement attempts failed
 
 The machine this runs on suspends between my commands: wall-clock time jumped by up to 30 minutes within one call, background processes only advanced while a command was running, and the network dropped once. Two background-process attempts were discarded; the final one ran as a single foreground script that records wall-clock times and discards any poll interval over 20 seconds. **The evaluation takes about six hours and must run on a machine that stays awake and online** (or on Google Cloud itself); a laptop that sleeps will corrupt it.
+
+## First healthy rollout (2026-12-24)
+
+Three rollouts were started. The first two were stopped by the two bugs above and rolled back by the fail-safes. The third, `r-2b9647ee`, released a new image of the demo target with no faults (`FAULT_ERROR_RATE=0`, `FAULT_LATENCY_MS=0`) while a load generator sent 10 requests/s. Raw records: [`first-rollout/rollout.json`](first-rollout/rollout.json) and [`first-rollout/decisions.json`](first-rollout/decisions.json).
+
+| | |
+|---|---|
+| Result | `COMPLETED`, finish reason `PROMOTED`, after 34 min 19 s (03:20:05 to 03:54:24 UTC) |
+| Independent check | Cloud Run reported 100% of traffic on the new revision, and the old stable revision kept 0% |
+| Decisions | 17: 3 PROMOTE (one per step of 5%, 25% and 50%), 10 WAIT `WINDOW_TOO_SHORT`, 3 WAIT `INSUFFICIENT_SAMPLE`, 1 WAIT `INCONCLUSIVE` |
+| Requests seen by the load generator | 20,804, every one a 200 or 201. Client-side latency p50 51 ms, p95 63 ms, p99 156 ms, max 696 ms (the first request, a cold start, took 288 ms) |
+| Share served by the canary, per 5-minute slice | 4, 5, 13, 24, 34, 49, 59, 100% |
+| First step | About 16 minutes, because it needs 100 canary requests at 0.5 requests/s plus the settle time and the 300 s ingestion buffer. The later steps took about 8 minutes. |
+| Example decision (50% step) | canary n=858, 0 errors, p95 9.857 ms; stable n=865, 0 errors, p95 9.5 ms; "both metrics are confidently within the margin" |
+
+What this shows: the state machine, Cloud Tasks delivery with OIDC to the deterministic URL, the Firestore compare-and-set, Cloud Run traffic shifting, and the Monitoring reads all work together on the real services, and the timing matches the simulation (about 33 minutes for a healthy release).
+
+What it does not show: **it is one healthy release.** It says nothing about the false-rollback rate, and no faulty release has been run on the real services yet. The server-side p95 values (9.5 to 9.99 ms) sit in the same few buckets of the histogram, whose buckets are 10% wide, so differences much smaller than 10% cannot be resolved from this metric. The latency test's threshold (at least 20% and 25 ms above the stable p95) is wider than that.
