@@ -22,6 +22,18 @@ resource "google_service_account" "loadgen" {
 
 # ---------------------------------------------------------------------------------- controller
 
+# Creating a revision through the Cloud Run Admin API is refused unless the caller itself may read
+# the image (found on the first real rollout: PERMISSION_DENIED on artifactregistry.repositories.
+# downloadArtifacts, although Cloud Run pulls the image with its own service agent). Read-only, and
+# on this one repository, not the project.
+resource "google_artifact_registry_repository_iam_member" "controller_reads_images" {
+  project    = var.project_id
+  location   = var.region
+  repository = var.registry_repository_id
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${google_service_account.controller.email}"
+}
+
 # Update the target services' revisions and traffic, and only those services.
 resource "google_cloud_run_v2_service_iam_member" "controller_manages_targets" {
   for_each = google_cloud_run_v2_service.target

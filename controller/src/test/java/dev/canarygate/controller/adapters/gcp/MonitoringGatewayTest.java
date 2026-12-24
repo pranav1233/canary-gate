@@ -206,8 +206,9 @@ class MonitoringGatewayTest {
       assertThat(r.getFilter())
           .contains("resource.type=\"cloud_run_revision\"")
           .contains("resource.labels.service_name=\"demo-target\"")
-          .contains("resource.labels.revision_name=\"" + CANARY + "\"")
-          .contains("resource.labels.revision_name=\"" + STABLE + "\"");
+          .contains("resource.labels.revision_name=one_of(\"" + CANARY + "\",\"" + STABLE + "\")")
+          // The live API answers INVALID_ARGUMENT to AND mixed with OR on resource labels.
+          .doesNotContain(" OR ");
       assertThat(r.getInterval().getStartTime().getSeconds()).isEqualTo(START.getEpochSecond());
       assertThat(r.getInterval().getEndTime().getSeconds()).isEqualTo(END.getEpochSecond());
       assertThat(r.getAggregation().getAlignmentPeriod().getSeconds()).isEqualTo(60);

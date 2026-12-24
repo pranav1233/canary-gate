@@ -92,10 +92,12 @@ public class MonitoringGateway implements MetricsGateway {
 
   ListTimeSeriesRequest request(
       String metric, String service, String canary, String stable, Instant start, Instant end) {
+    // one_of(), not (a OR b): the live API rejects AND mixed with OR on resource labels with
+    // INVALID_ARGUMENT (docs/measurements.md).
     String filter =
         ("metric.type=\"%s\" AND resource.type=\"cloud_run_revision\""
                 + " AND resource.labels.service_name=\"%s\""
-                + " AND (resource.labels.revision_name=\"%s\" OR resource.labels.revision_name=\"%s\")")
+                + " AND resource.labels.revision_name=one_of(\"%s\",\"%s\")")
             .formatted(metric, service, canary, stable);
     return ListTimeSeriesRequest.newBuilder()
         .setName("projects/" + project)
