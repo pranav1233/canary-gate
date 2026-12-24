@@ -6,6 +6,9 @@ Creates Canary Gate in one dedicated Google Cloud project.
 Order matters for cost: the budget alert is created first, then the images, then everything else.
 You run the logins and link billing yourself; this script checks they are done and stops if not.
 
+-WithEval also creates what the evaluation needs: two more demo targets, a Cloud Run Job that runs
+the load generator, and one private Cloud Storage bucket for its results (see scripts/eval.ps1).
+
 .EXAMPLE
 ./scripts/setup.ps1 -Project my-canary-gate-project
 #>
@@ -14,6 +17,7 @@ param(
     [string]$Project = $env:PROJECT_ID,
     [string]$Region = $(if ($env:REGION) { $env:REGION } else { 'us-central1' }),
     [switch]$Yes,
+    [switch]$WithEval,
     [switch]$DryRun
 )
 
@@ -53,6 +57,15 @@ if (-not $DryRun) {
 
 $billingAccount = Get-BillingAccount $Project
 
+$evalNote = ''
+if ($WithEval) {
+    $evalNote = @"
+
+  4. For the evaluation: two more demo targets (max 3 instances each), a Cloud Run Job that runs the
+     load generator (a third image), and one private Cloud Storage bucket for its results.
+"@
+}
+
 Write-Host @"
 
 About to create resources in project $Project ($Region):
@@ -61,7 +74,7 @@ About to create resources in project $Project ($Region):
   2. An Artifact Registry repository, then two container images pushed to it.
   3. Cloud Run services: one demo target (max 3 instances) and the controller (max 2 instances),
      both scaling to zero, both requiring authentication. Firestore, a Cloud Tasks queue and a
-     Cloud Scheduler job.
+     Cloud Scheduler job.$evalNote
 
 Expected cost: `$0 on the free tiers. Nothing here runs when idle. Worst case for the evaluation
 run, with no free tier at all, is about `$2. Remove everything with scripts/teardown.ps1.
@@ -90,6 +103,16 @@ Invoke-Run 'docker' @('build', '--platform', 'linux/amd64', '-f', (Join-Path $sc
 Invoke-Run 'docker' @('push', $targetImage)
 Invoke-Run 'docker' @('push', $controllerImage)
 
+$loadgenRef = ''
+if ($WithEval) {
+    $loadgenImage = "$repo/loadgen:$tag"
+    Invoke-Run 'docker' @('build', '--platform', 'linux/amd64', '-f', (Join-Path $script:RepoRoot 'loadgen/Dockerfile'), '-t', $loadgenImage, $script:RepoRoot)
+    Invoke-Run 'docker' @('push', $loadgenImage)
+    # Pin the Job to the pushed bytes, not to a tag that could be moved.
+    $loadgenRef = Get-Capture "$repo/loadgen@sha256:0000000000000000000000000000000000000000000000000000000000000000" 'docker' @('inspect', '--format', '{{index .RepoDigests 0}}', $loadgenImage)
+    if (-not $loadgenRef) { Exit-WithError 'could not read the digest of the pushed loadgen image.' }
+}
+
 # 3. The rest. The tfvars file holds your account name, so it is git-ignored.
 $operator = if ($DryRun) { 'user:you@example.com' } else { Get-OperatorMember }
 Write-Step 'Writing infra/main/terraform.tfvars'
@@ -104,10 +127,25 @@ operator_member  = "$operator"
     Set-Content -Path (Join-Path $script:MainDir 'terraform.tfvars') -Value $tfvars -Encoding ascii
 }
 
+# Without -WithEval an existing eval.auto.tfvars is left alone: removing it would make Terraform
+# delete the evaluation bucket and the results in it.
+if ($WithEval) {
+    Write-Step 'Writing infra/main/eval.auto.tfvars'
+    if (-not $DryRun) {
+        $evalVars = @"
+enable_eval_job   = true
+demo_target_count = 3
+loadgen_image     = "$loadgenRef"
+"@
+        Set-Content -Path (Join-Path $script:MainDir 'eval.auto.tfvars') -Value $evalVars -Encoding ascii
+    }
+}
+
 Write-Step 'Applying infra/main'
 Invoke-Run 'terraform' @("-chdir=$script:MainDir", 'init', '-input=false')
 Invoke-Run 'terraform' @("-chdir=$script:MainDir", 'apply', '-input=false', '-auto-approve')
 
 Write-Step 'Done.'
 Write-Host "Next:  scripts/smoke.ps1 -Project $Project"
+if ($WithEval) { Write-Host "Eval:  scripts/eval.ps1 start -Project $Project    (it takes hours; read scripts/eval.ps1 first)" }
 Write-Host "Undo:  scripts/teardown.ps1 -Project $Project"

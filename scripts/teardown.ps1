@@ -5,6 +5,8 @@ project, instead of trusting Terraform's say-so.
 
 .DESCRIPTION
 -DeleteProject also deletes the whole Google Cloud project (recoverable for 30 days).
+-DiscardResults is required if the evaluation bucket still holds results, because they are deleted
+with it and cannot be brought back. Copy them first with scripts/eval.ps1 fetch.
 #>
 [CmdletBinding()]
 param(
@@ -12,6 +14,7 @@ param(
     [string]$Region = $(if ($env:REGION) { $env:REGION } else { 'us-central1' }),
     [switch]$Yes,
     [switch]$DeleteProject,
+    [switch]$DiscardResults,
     [switch]$DryRun
 )
 
@@ -28,6 +31,20 @@ Assert-Tool 'gcloud' 'Install the Google Cloud CLI.'
 Confirm-Step "This destroys every Canary Gate resource in project $Project."
 
 $billingAccount = Get-BillingAccount $Project
+
+# The results bucket is removed with everything else, contents included. Not even -Yes may do that
+# by accident: with results in it, teardown stops unless -DiscardResults was given.
+if (-not $DryRun) {
+    $evalBucket = (& terraform "-chdir=$script:MainDir" output -raw eval_bucket 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0) { $evalBucket = '' }
+    if ($evalBucket) {
+        $held = @(& gcloud storage ls "gs://$evalBucket" 2>$null)
+        if ($held.Count -gt 0) {
+            if ($DiscardResults) { Write-Warning "deleting the evaluation results in gs://$evalBucket, as -DiscardResults says." }
+            else { Exit-WithError "gs://$evalBucket still holds evaluation results and teardown would delete them. Copy them with: scripts/eval.ps1 fetch -Project $Project   then repeat with -DiscardResults. Nothing was changed." }
+        }
+    }
+}
 
 # The variables only need to exist for a destroy; their values are not used.
 Write-Step 'Destroying infra/main'
@@ -55,13 +72,15 @@ function Test-Empty([string]$Label, [string]$Exe, [string[]]$Arguments) {
 
 Write-Step "Verifying that nothing is left in $Project"
 Test-Empty 'Cloud Run services' 'gcloud' @('run', 'services', 'list', '--project', $Project, '--region', $Region, '--format=value(name)')
+Test-Empty 'Cloud Run jobs' 'gcloud' @('run', 'jobs', 'list', '--project', $Project, '--region', $Region, '--format=value(name)')
+Test-Empty 'Cloud Storage buckets' 'gcloud' @('storage', 'buckets', 'list', '--project', $Project, '--format=value(name)')
 Test-Empty 'Cloud Tasks queues' 'gcloud' @('tasks', 'queues', 'list', '--project', $Project, '--location', $Region, '--format=value(name)')
 Test-Empty 'Cloud Scheduler jobs' 'gcloud' @('scheduler', 'jobs', 'list', '--project', $Project, '--location', $Region, '--format=value(name)')
 Test-Empty 'Firestore databases' 'gcloud' @('firestore', 'databases', 'list', '--project', $Project, '--format=value(name)')
 Test-Empty 'Artifact Registry repositories' 'gcloud' @('artifacts', 'repositories', 'list', '--project', $Project, '--location', $Region, '--format=value(name)')
 Test-Empty 'Service accounts (cg-*)' 'gcloud' @('iam', 'service-accounts', 'list', '--project', $Project, '--filter=email~^cg-', '--format=value(email)')
 Test-Empty 'Workload Identity pools' 'gcloud' @('iam', 'workload-identity-pools', 'list', '--project', $Project, '--location', 'global', '--format=value(name)')
-Test-Empty 'Budgets' 'gcloud' @('billing', 'budgets', 'list', "--billing-account=$billingAccount", "--filter=displayName~canary-gate.*$Project", '--format=value(name)')
+Test-Empty 'Budgets' 'gcloud' @('billing', 'budgets', 'list', "--billing-account=$billingAccount", "--billing-project=$Project", "--filter=displayName~canary-gate.*$Project", '--format=value(name)')
 
 if (-not $DryRun) {
     Write-Host 'Note: Cloud Logging entries age out under the project''s retention rules at no cost, and enabled'

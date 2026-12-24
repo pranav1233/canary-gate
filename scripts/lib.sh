@@ -103,6 +103,28 @@ tf_output() {
   terraform -chdir="$1" output -raw "$2"
 }
 
+# billing_account PROJECT: the billing account ID linked to the project (like 012345-6789AB-CDEF01).
+# The Cloud Billing API rate-limits, and a blank answer handed to Terraform would replace the budget
+# with a blank account: the old budget is deleted and the new one cannot be created. So ask again a
+# few times, check the shape of the answer, and stop before anything is changed if it is wrong.
+billing_account() {
+  if [ "$DRY_RUN" = 1 ]; then
+    printf '000000-000000-000000'
+    return
+  fi
+  local name="" attempt
+  for attempt in 1 2 3 4 5 6; do
+    name="$(gcloud billing projects describe "$1" --format='value(billingAccountName)' 2>/dev/null || true)"
+    name="${name#billingAccounts/}"
+    if [[ "$name" =~ ^[0-9A-Fa-f]{6}-[0-9A-Fa-f]{6}-[0-9A-Fa-f]{6}$ ]]; then
+      printf '%s' "$name"
+      return
+    fi
+    sleep $((attempt * 10))
+  done
+  die "could not read the billing account of project $1 (rate limited, or no access). Nothing was changed; try again in a minute."
+}
+
 # The account the operator is logged in as, in IAM member form.
 operator_member() {
   local account

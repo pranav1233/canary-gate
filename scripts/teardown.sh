@@ -2,18 +2,23 @@
 # Removes everything setup.sh created, then CHECKS that it is gone by listing what is left in the
 # project, instead of trusting Terraform's say-so.
 #
-#   scripts/teardown.sh --project PROJECT_ID [--region us-central1] [--yes] [--delete-project] [--dry-run]
+#   scripts/teardown.sh --project PROJECT_ID [--region us-central1] [--yes] [--delete-project]
+#                       [--discard-results] [--dry-run]
 #
 # --delete-project also deletes the whole Google Cloud project (recoverable for 30 days).
+# --discard-results is required if the evaluation bucket still holds results, because they are
+# deleted with it and cannot be brought back. Copy them first with scripts/eval.sh fetch.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 DELETE_PROJECT=0
+DISCARD_RESULTS=0
 parse_common_args "$@"
 for arg in "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"; do
   case "$arg" in
     --delete-project) DELETE_PROJECT=1 ;;
+    --discard-results) DISCARD_RESULTS=1 ;;
     *) die "unknown argument: $arg" ;;
   esac
 done
@@ -24,8 +29,20 @@ need gcloud "Install the Google Cloud CLI."
 
 confirm "This destroys every Canary Gate resource in project $PROJECT_ID."
 
-BILLING_ACCOUNT="$(capture "000000-000000-000000" gcloud billing projects describe "$PROJECT_ID" --format='value(billingAccountName)')"
-BILLING_ACCOUNT="${BILLING_ACCOUNT#billingAccounts/}"
+BILLING_ACCOUNT="$(billing_account "$PROJECT_ID")"
+
+# The results bucket is removed with everything else, contents included. Not even --yes may do that
+# by accident: with results in it, teardown stops unless --discard-results was given.
+if [ "$DRY_RUN" != 1 ]; then
+  EVAL_BUCKET="$(terraform -chdir="$MAIN_DIR" output -raw eval_bucket 2>/dev/null || true)"
+  if [ -n "$EVAL_BUCKET" ] && [ -n "$(gcloud storage ls "gs://$EVAL_BUCKET" 2>/dev/null | head -n 1)" ]; then
+    if [ "$DISCARD_RESULTS" = 1 ]; then
+      warn "deleting the evaluation results in gs://$EVAL_BUCKET, as --discard-results says."
+    else
+      die "gs://$EVAL_BUCKET still holds evaluation results and teardown would delete them. Copy them with: scripts/eval.sh fetch --project $PROJECT_ID   then repeat with --discard-results. Nothing was changed."
+    fi
+  fi
+fi
 
 # The variables only need to exist for a destroy; their values are not used.
 log "Destroying infra/main"
@@ -63,13 +80,15 @@ check_empty() {
 
 log "Verifying that nothing is left in $PROJECT_ID"
 check_empty "Cloud Run services" gcloud run services list --project "$PROJECT_ID" --region "$REGION" --format='value(name)'
+check_empty "Cloud Run jobs" gcloud run jobs list --project "$PROJECT_ID" --region "$REGION" --format='value(name)'
+check_empty "Cloud Storage buckets" gcloud storage buckets list --project "$PROJECT_ID" --format='value(name)'
 check_empty "Cloud Tasks queues" gcloud tasks queues list --project "$PROJECT_ID" --location "$REGION" --format='value(name)'
 check_empty "Cloud Scheduler jobs" gcloud scheduler jobs list --project "$PROJECT_ID" --location "$REGION" --format='value(name)'
 check_empty "Firestore databases" gcloud firestore databases list --project "$PROJECT_ID" --format='value(name)'
 check_empty "Artifact Registry repositories" gcloud artifacts repositories list --project "$PROJECT_ID" --location "$REGION" --format='value(name)'
 check_empty "Service accounts (cg-*)" gcloud iam service-accounts list --project "$PROJECT_ID" --filter='email~^cg-' --format='value(email)'
 check_empty "Workload Identity pools" gcloud iam workload-identity-pools list --project "$PROJECT_ID" --location global --format='value(name)'
-check_empty "Budgets" gcloud billing budgets list --billing-account "$BILLING_ACCOUNT" --filter="displayName~canary-gate.*$PROJECT_ID" --format='value(name)'
+check_empty "Budgets" gcloud billing budgets list --billing-account "$BILLING_ACCOUNT" --billing-project "$PROJECT_ID" --filter="displayName~canary-gate.*$PROJECT_ID" --format='value(name)'
 
 if [ "$DRY_RUN" != 1 ]; then
   echo "Note: Cloud Logging entries age out under the project's retention rules at no cost, and enabled"

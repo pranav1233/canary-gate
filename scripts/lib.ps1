@@ -74,7 +74,16 @@ function Get-OperatorMember {
     return "user:$account"
 }
 
+# The billing account ID linked to the project (like 012345-6789AB-CDEF01). The Cloud Billing API
+# rate-limits, and a blank answer handed to Terraform would replace the budget with a blank account:
+# the old budget is deleted and the new one cannot be created. So ask again a few times, check the
+# shape of the answer, and stop before anything is changed if it is wrong.
 function Get-BillingAccount([string]$ProjectId) {
-    $name = Get-Capture 'billingAccounts/000000-000000-000000' 'gcloud' @('billing', 'projects', 'describe', $ProjectId, '--format=value(billingAccountName)')
-    return $name -replace '^billingAccounts/', ''
+    if ($script:DryRun) { return '000000-000000-000000' }
+    for ($attempt = 1; $attempt -le 6; $attempt++) {
+        $name = (Get-Capture '' 'gcloud' @('billing', 'projects', 'describe', $ProjectId, '--format=value(billingAccountName)')) -replace '^billingAccounts/', ''
+        if ($name -match '^[0-9A-Fa-f]{6}-[0-9A-Fa-f]{6}-[0-9A-Fa-f]{6}$') { return $name }
+        Start-Sleep -Seconds ($attempt * 10)
+    }
+    Exit-WithError "could not read the billing account of project $ProjectId (rate limited, or no access). Nothing was changed; try again in a minute."
 }
