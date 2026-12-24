@@ -57,3 +57,21 @@ variable "github_repository_id" {
   type        = string
   default     = ""
 }
+
+variable "enable_eval_job" {
+  description = "Create the evaluation Cloud Run Job, its results bucket and the IAM it needs. Needs demo_target_count of 3 or more to match the plan's estimate."
+  type        = bool
+  default     = false
+}
+
+variable "loadgen_image" {
+  description = "Image of the load generator and evaluation runner (loadgen/Dockerfile). Required when enable_eval_job is true."
+  type        = string
+  default     = ""
+}
+
+variable "eval_timeout_hours" {
+  description = "Upper bound for one evaluation job run. Cloud Run Jobs allow up to 24 hours per task."
+  type        = number
+  default     = 10
+}

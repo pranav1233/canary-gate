@@ -59,3 +59,12 @@ output "github_actions_variables" {
     GCP_CONTROLLER_URL     = google_cloud_run_v2_service.controller.uri
   } : null
 }
+
+output "eval_bucket" {
+  description = "Where the evaluation job writes its results (null unless enable_eval_job)."
+  value       = local.eval_enabled ? google_storage_bucket.eval[0].name : null
+}
+
+output "eval_job" {
+  value = local.eval_enabled ? google_cloud_run_v2_job.eval[0].name : null
+}

@@ -22,6 +22,7 @@ locals {
     "firestore.googleapis.com",
     "monitoring.googleapis.com",
     "logging.googleapis.com",
+    "storage.googleapis.com", # the evaluation job writes its results to a bucket
   ]
 }
 
