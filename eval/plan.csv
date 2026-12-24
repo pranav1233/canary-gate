@@ -1,0 +1,51 @@
+run,scenario,kind,fault_error_rate,fault_latency_ms
+1,errors +25pp,HARD_LIMIT,0.25,0
+2,healthy,HEALTHY,0,0
+3,healthy,HEALTHY,0,0
+4,healthy,HEALTHY,0,0
+5,healthy,HEALTHY,0,0
+6,errors +3pp,SUBTLE,0.03,0
+7,latency +60ms,SUBTLE,0,60
+8,errors +6pp,STATISTICAL,0.06,0
+9,latency +60ms,SUBTLE,0,60
+10,errors +6pp,STATISTICAL,0.06,0
+11,errors +6pp,STATISTICAL,0.06,0
+12,latency +60ms,SUBTLE,0,60
+13,healthy,HEALTHY,0,0
+14,errors +25pp,HARD_LIMIT,0.25,0
+15,errors +6pp,STATISTICAL,0.06,0
+16,latency +60ms,SUBTLE,0,60
+17,latency +200ms,STATISTICAL,0,200
+18,healthy,HEALTHY,0,0
+19,healthy,HEALTHY,0,0
+20,healthy,HEALTHY,0,0
+21,errors +3pp,SUBTLE,0.03,0
+22,healthy,HEALTHY,0,0
+23,errors +25pp,HARD_LIMIT,0.25,0
+24,errors +25pp,HARD_LIMIT,0.25,0
+25,errors +3pp,SUBTLE,0.03,0
+26,latency +200ms,STATISTICAL,0,200
+27,errors +25pp,HARD_LIMIT,0.25,0
+28,latency +200ms,STATISTICAL,0,200
+29,errors +25pp,HARD_LIMIT,0.25,0
+30,errors +3pp,SUBTLE,0.03,0
+31,healthy,HEALTHY,0,0
+32,errors +3pp,SUBTLE,0.03,0
+33,healthy,HEALTHY,0,0
+34,errors +25pp,HARD_LIMIT,0.25,0
+35,healthy,HEALTHY,0,0
+36,healthy,HEALTHY,0,0
+37,healthy,HEALTHY,0,0
+38,healthy,HEALTHY,0,0
+39,errors +25pp,HARD_LIMIT,0.25,0
+40,errors +25pp,HARD_LIMIT,0.25,0
+41,healthy,HEALTHY,0,0
+42,healthy,HEALTHY,0,0
+43,healthy,HEALTHY,0,0
+44,healthy,HEALTHY,0,0
+45,errors +25pp,HARD_LIMIT,0.25,0
+46,latency +60ms,SUBTLE,0,60
+47,latency +200ms,STATISTICAL,0,200
+48,healthy,HEALTHY,0,0
+49,latency +200ms,STATISTICAL,0,200
+50,errors +6pp,STATISTICAL,0.06,0

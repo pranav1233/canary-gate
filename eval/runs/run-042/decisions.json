@@ -1,0 +1,508 @@
+[
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T10:23:00Z",
+      "end": "2026-12-24T10:22:00Z"
+    },
+    "seq": 6,
+    "stepElapsedSeconds": 360
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T10:23:00Z",
+      "end": "2026-12-24T10:23:00Z"
+    },
+    "seq": 7,
+    "stepElapsedSeconds": 420
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 10.6,
+      "n": 30,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.601,
+      "n": 571,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d30, stable n\u003d571, need 100",
+    "window": {
+      "start": "2026-12-24T10:23:00Z",
+      "end": "2026-12-24T10:24:00Z"
+    },
+    "seq": 8,
+    "stepElapsedSeconds": 480
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 10.25,
+      "n": 56,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.609,
+      "n": 1144,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d56, stable n\u003d1144, need 100",
+    "window": {
+      "start": "2026-12-24T10:23:00Z",
+      "end": "2026-12-24T10:25:00Z"
+    },
+    "seq": 9,
+    "stepElapsedSeconds": 540
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 10.85,
+      "n": 90,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.669,
+      "n": 1710,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d90, stable n\u003d1710, need 100",
+    "window": {
+      "start": "2026-12-24T10:23:00Z",
+      "end": "2026-12-24T10:26:00Z"
+    },
+    "seq": 10,
+    "stepElapsedSeconds": 600
+  },
+  {
+    "reason": "INCONCLUSIVE",
+    "canary": {
+      "p95Ms": 12.856,
+      "n": 115,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.02299,
+      "lo": 0.0,
+      "p95StableMs": 9.695002,
+      "k": 0.0,
+      "tauMs": 34.695002,
+      "n": 115,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.695,
+      "n": 2285,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "WAIT",
+    "detail": "neither confidently within nor beyond the margin",
+    "window": {
+      "start": "2026-12-24T10:23:00Z",
+      "end": "2026-12-24T10:27:00Z"
+    },
+    "errorTest": {
+      "hi": 0.02299,
+      "margin": 0.02,
+      "lo": -0.004161,
+      "diff": 0.0,
+      "status": "UNCERTAIN"
+    },
+    "seq": 11,
+    "stepElapsedSeconds": 660
+  },
+  {
+    "reason": "WITHIN_MARGIN",
+    "canary": {
+      "p95Ms": 12.045,
+      "n": 143,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.0187,
+      "lo": 0.0,
+      "p95StableMs": 9.696786,
+      "k": 0.0,
+      "tauMs": 34.696786,
+      "n": 142,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.697,
+      "n": 2857,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "PROMOTE",
+    "detail": "both metrics are confidently within the margin",
+    "window": {
+      "start": "2026-12-24T10:23:00Z",
+      "end": "2026-12-24T10:28:00Z"
+    },
+    "errorTest": {
+      "hi": 0.018572,
+      "margin": 0.02,
+      "lo": -0.003331,
+      "diff": 0.0,
+      "status": "OK"
+    },
+    "seq": 12,
+    "stepElapsedSeconds": 720
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T10:35:00Z",
+      "end": "2026-12-24T10:34:00Z"
+    },
+    "seq": 15,
+    "stepElapsedSeconds": 360
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T10:35:00Z",
+      "end": "2026-12-24T10:35:00Z"
+    },
+    "seq": 16,
+    "stepElapsedSeconds": 420
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "canary": {
+      "p95Ms": 9.793,
+      "n": 168,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.015945,
+      "lo": 0.0,
+      "p95StableMs": 9.588372,
+      "k": 0.0,
+      "tauMs": 34.588372,
+      "n": 167,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.588,
+      "n": 432,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "WAIT",
+    "detail": "window 60 s \u003c required soak 180 s",
+    "window": {
+      "start": "2026-12-24T10:35:00Z",
+      "end": "2026-12-24T10:36:00Z"
+    },
+    "errorTest": {
+      "hi": 0.015852,
+      "margin": 0.02,
+      "lo": -0.021624,
+      "diff": 0.0,
+      "status": "OK"
+    },
+    "seq": 17,
+    "stepElapsedSeconds": 480
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "canary": {
+      "p95Ms": 9.834,
+      "n": 324,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.008283,
+      "lo": 0.0,
+      "p95StableMs": 9.643271,
+      "k": 0.0,
+      "tauMs": 34.643271,
+      "n": 324,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.643,
+      "n": 874,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "WAIT",
+    "detail": "window 120 s \u003c required soak 180 s",
+    "window": {
+      "start": "2026-12-24T10:35:00Z",
+      "end": "2026-12-24T10:37:00Z"
+    },
+    "errorTest": {
+      "hi": 0.008283,
+      "margin": 0.02,
+      "lo": -0.010807,
+      "diff": 0.0,
+      "status": "OK"
+    },
+    "seq": 18,
+    "stepElapsedSeconds": 540
+  },
+  {
+    "reason": "WITHIN_MARGIN",
+    "canary": {
+      "p95Ms": 9.77,
+      "n": 472,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.002123,
+      "hi": 0.009461,
+      "lo": 1.85E-4,
+      "p95StableMs": 9.623001,
+      "k": 1.0,
+      "tauMs": 34.623001,
+      "n": 471,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.623,
+      "n": 1327,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "PROMOTE",
+    "detail": "both metrics are confidently within the margin",
+    "window": {
+      "start": "2026-12-24T10:35:00Z",
+      "end": "2026-12-24T10:38:00Z"
+    },
+    "errorTest": {
+      "hi": 0.0057,
+      "margin": 0.02,
+      "lo": -0.007144,
+      "diff": 0.0,
+      "status": "OK"
+    },
+    "seq": 19,
+    "stepElapsedSeconds": 600
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T10:45:00Z",
+      "end": "2026-12-24T10:44:00Z"
+    },
+    "seq": 22,
+    "stepElapsedSeconds": 360
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T10:45:00Z",
+      "end": "2026-12-24T10:45:00Z"
+    },
+    "seq": 23,
+    "stepElapsedSeconds": 420
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "canary": {
+      "p95Ms": 9.561,
+      "n": 318,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.008544,
+      "lo": 0.0,
+      "p95StableMs": 9.740072,
+      "k": 0.0,
+      "tauMs": 34.740072,
+      "n": 314,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.74,
+      "n": 277,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "WAIT",
+    "detail": "window 60 s \u003c required soak 180 s",
+    "window": {
+      "start": "2026-12-24T10:45:00Z",
+      "end": "2026-12-24T10:46:00Z"
+    },
+    "errorTest": {
+      "hi": 0.008438,
+      "margin": 0.02,
+      "lo": -0.033321,
+      "diff": 0.0,
+      "status": "OK"
+    },
+    "seq": 24,
+    "stepElapsedSeconds": 480
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "canary": {
+      "p95Ms": 9.594,
+      "n": 615,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.004395,
+      "lo": 0.0,
+      "p95StableMs": 9.631944,
+      "k": 0.0,
+      "tauMs": 34.631944,
+      "n": 613,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.632,
+      "n": 582,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "WAIT",
+    "detail": "window 120 s \u003c required soak 180 s",
+    "window": {
+      "start": "2026-12-24T10:45:00Z",
+      "end": "2026-12-24T10:47:00Z"
+    },
+    "errorTest": {
+      "hi": 0.004381,
+      "margin": 0.02,
+      "lo": -0.016141,
+      "diff": 0.0,
+      "status": "OK"
+    },
+    "seq": 25,
+    "stepElapsedSeconds": 540
+  },
+  {
+    "reason": "WITHIN_MARGIN",
+    "canary": {
+      "p95Ms": 9.594,
+      "n": 920,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.002939,
+      "lo": 0.0,
+      "p95StableMs": 9.653403,
+      "k": 0.0,
+      "tauMs": 34.653403,
+      "n": 918,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.653,
+      "n": 880,
+      "errors": 0,
+      "revision": "demo-target-r-4e339dbf"
+    },
+    "verdict": "PROMOTE",
+    "detail": "both metrics are confidently within the margin",
+    "window": {
+      "start": "2026-12-24T10:45:00Z",
+      "end": "2026-12-24T10:48:00Z"
+    },
+    "errorTest": {
+      "hi": 0.002933,
+      "margin": 0.02,
+      "lo": -0.010734,
+      "diff": 0.0,
+      "status": "OK"
+    },
+    "seq": 26,
+    "stepElapsedSeconds": 600
+  }
+]

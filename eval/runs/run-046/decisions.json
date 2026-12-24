@@ -1,0 +1,151 @@
+[
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T11:08:00Z",
+      "end": "2026-12-24T11:07:00Z"
+    },
+    "seq": 5,
+    "stepElapsedSeconds": 360
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T11:08:00Z",
+      "end": "2026-12-24T11:08:00Z"
+    },
+    "seq": 6,
+    "stepElapsedSeconds": 420
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 72.615,
+      "n": 33,
+      "errors": 0,
+      "revision": "demo-target-r-71a47596"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.567,
+      "n": 565,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d33, stable n\u003d565, need 100",
+    "window": {
+      "start": "2026-12-24T11:08:00Z",
+      "end": "2026-12-24T11:09:00Z"
+    },
+    "seq": 7,
+    "stepElapsedSeconds": 480
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 71.85,
+      "n": 64,
+      "errors": 0,
+      "revision": "demo-target-r-71a47596"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.576,
+      "n": 1132,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d64, stable n\u003d1132, need 100",
+    "window": {
+      "start": "2026-12-24T11:08:00Z",
+      "end": "2026-12-24T11:10:00Z"
+    },
+    "seq": 8,
+    "stepElapsedSeconds": 540
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 72.582,
+      "n": 96,
+      "errors": 0,
+      "revision": "demo-target-r-71a47596"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.584,
+      "n": 1702,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d96, stable n\u003d1702, need 100",
+    "window": {
+      "start": "2026-12-24T11:08:00Z",
+      "end": "2026-12-24T11:11:00Z"
+    },
+    "seq": 9,
+    "stepElapsedSeconds": 600
+  },
+  {
+    "reason": "STATISTICAL_REGRESSION",
+    "canary": {
+      "p95Ms": 72.35,
+      "n": 133,
+      "errors": 0,
+      "revision": "demo-target-r-71a47596"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 1.0,
+      "hi": 1.0,
+      "lo": 0.933018,
+      "p95StableMs": 9.580437,
+      "k": 133.0,
+      "tauMs": 34.580437,
+      "n": 133,
+      "status": "REGRESSED"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.58,
+      "n": 2263,
+      "errors": 0,
+      "revision": "demo-target-r-0de58e0d"
+    },
+    "verdict": "ROLLBACK",
+    "detail": "confident the canary is worse than the margin",
+    "window": {
+      "start": "2026-12-24T11:08:00Z",
+      "end": "2026-12-24T11:12:00Z"
+    },
+    "errorTest": {
+      "hi": 0.01994,
+      "margin": 0.02,
+      "lo": -0.004201,
+      "diff": 0.0,
+      "status": "OK"
+    },
+    "seq": 10,
+    "stepElapsedSeconds": 660
+  }
+]

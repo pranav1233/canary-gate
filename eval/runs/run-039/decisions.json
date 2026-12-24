@@ -1,0 +1,82 @@
+[
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T10:07:00Z",
+      "end": "2026-12-24T10:06:00Z"
+    },
+    "seq": 5,
+    "stepElapsedSeconds": 360
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T10:07:00Z",
+      "end": "2026-12-24T10:07:00Z"
+    },
+    "seq": 6,
+    "stepElapsedSeconds": 421
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 9.5,
+      "n": 25,
+      "errors": 7,
+      "revision": "demo-target-3-r-205e0775"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.949,
+      "n": 576,
+      "errors": 0,
+      "revision": "demo-target-3-r-70a1b8f5"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d25, stable n\u003d576, need 100",
+    "window": {
+      "start": "2026-12-24T10:07:00Z",
+      "end": "2026-12-24T10:08:00Z"
+    },
+    "seq": 7,
+    "stepElapsedSeconds": 481
+  },
+  {
+    "reason": "HARD_LIMIT_ERROR_RATE",
+    "canary": {
+      "p95Ms": 9.686,
+      "n": 51,
+      "errors": 12,
+      "revision": "demo-target-3-r-205e0775"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.851,
+      "n": 1150,
+      "errors": 0,
+      "revision": "demo-target-3-r-70a1b8f5"
+    },
+    "verdict": "ROLLBACK",
+    "detail": "canary error rate 0.23529411764705882 \u003e\u003d ceiling 0.1",
+    "window": {
+      "start": "2026-12-24T10:07:00Z",
+      "end": "2026-12-24T10:09:00Z"
+    },
+    "seq": 8,
+    "stepElapsedSeconds": 541
+  }
+]

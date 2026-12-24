@@ -1,0 +1,323 @@
+[
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:35:00Z"
+    },
+    "seq": 6,
+    "stepElapsedSeconds": 360
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:36:00Z"
+    },
+    "seq": 7,
+    "stepElapsedSeconds": 420
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 9.828,
+      "n": 31,
+      "errors": 1,
+      "revision": "demo-target-2-r-e2ac6f1f"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.517,
+      "n": 569,
+      "errors": 0,
+      "revision": "demo-target-2-r-467c8e9f"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d31, stable n\u003d569, need 100",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:37:00Z"
+    },
+    "seq": 8,
+    "stepElapsedSeconds": 480
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 9.67,
+      "n": 57,
+      "errors": 4,
+      "revision": "demo-target-2-r-e2ac6f1f"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.508,
+      "n": 1144,
+      "errors": 0,
+      "revision": "demo-target-2-r-467c8e9f"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d57, stable n\u003d1144, need 100",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:38:00Z"
+    },
+    "seq": 9,
+    "stepElapsedSeconds": 540
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 9.61,
+      "n": 87,
+      "errors": 6,
+      "revision": "demo-target-2-r-e2ac6f1f"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.517,
+      "n": 1714,
+      "errors": 0,
+      "revision": "demo-target-2-r-467c8e9f"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d87, stable n\u003d1714, need 100",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:39:00Z"
+    },
+    "seq": 10,
+    "stepElapsedSeconds": 600
+  },
+  {
+    "reason": "INCONCLUSIVE",
+    "canary": {
+      "p95Ms": 9.668,
+      "n": 116,
+      "errors": 7,
+      "revision": "demo-target-2-r-e2ac6f1f"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.02299,
+      "lo": 0.0,
+      "p95StableMs": 9.516652,
+      "k": 0.0,
+      "tauMs": 34.516652,
+      "n": 115,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.517,
+      "n": 2284,
+      "errors": 0,
+      "revision": "demo-target-2-r-467c8e9f"
+    },
+    "verdict": "WAIT",
+    "detail": "neither confidently within nor beyond the margin",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:40:00Z"
+    },
+    "errorTest": {
+      "hi": 0.107691,
+      "margin": 0.02,
+      "lo": 0.019876,
+      "diff": 0.060345,
+      "status": "UNCERTAIN"
+    },
+    "seq": 11,
+    "stepElapsedSeconds": 660
+  },
+  {
+    "reason": "INCONCLUSIVE",
+    "canary": {
+      "p95Ms": 9.636,
+      "n": 143,
+      "errors": 7,
+      "revision": "demo-target-2-r-e2ac6f1f"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.0187,
+      "lo": 0.0,
+      "p95StableMs": 9.523325,
+      "k": 0.0,
+      "tauMs": 34.523325,
+      "n": 142,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.523,
+      "n": 2857,
+      "errors": 0,
+      "revision": "demo-target-2-r-467c8e9f"
+    },
+    "verdict": "WAIT",
+    "detail": "neither confidently within nor beyond the margin",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:41:00Z"
+    },
+    "errorTest": {
+      "hi": 0.087902,
+      "margin": 0.02,
+      "lo": 0.016096,
+      "diff": 0.048951,
+      "status": "UNCERTAIN"
+    },
+    "seq": 12,
+    "stepElapsedSeconds": 720
+  },
+  {
+    "reason": "INCONCLUSIVE",
+    "canary": {
+      "p95Ms": 9.616,
+      "n": 166,
+      "errors": 8,
+      "revision": "demo-target-2-r-e2ac6f1f"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.01604,
+      "lo": 0.0,
+      "p95StableMs": 9.52219,
+      "k": 0.0,
+      "tauMs": 34.52219,
+      "n": 166,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.522,
+      "n": 3434,
+      "errors": 0,
+      "revision": "demo-target-2-r-467c8e9f"
+    },
+    "verdict": "WAIT",
+    "detail": "neither confidently within nor beyond the margin",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:42:00Z"
+    },
+    "errorTest": {
+      "hi": 0.083516,
+      "margin": 0.02,
+      "lo": 0.016977,
+      "diff": 0.048193,
+      "status": "UNCERTAIN"
+    },
+    "seq": 13,
+    "stepElapsedSeconds": 780
+  },
+  {
+    "reason": "INCONCLUSIVE",
+    "canary": {
+      "p95Ms": 9.597,
+      "n": 198,
+      "errors": 8,
+      "revision": "demo-target-2-r-e2ac6f1f"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.01355,
+      "lo": 0.0,
+      "p95StableMs": 9.528564,
+      "k": 0.0,
+      "tauMs": 34.528564,
+      "n": 197,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.529,
+      "n": 4002,
+      "errors": 0,
+      "revision": "demo-target-2-r-467c8e9f"
+    },
+    "verdict": "WAIT",
+    "detail": "neither confidently within nor beyond the margin",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:43:00Z"
+    },
+    "errorTest": {
+      "hi": 0.070289,
+      "margin": 0.02,
+      "lo": 0.014209,
+      "diff": 0.040404,
+      "status": "UNCERTAIN"
+    },
+    "seq": 14,
+    "stepElapsedSeconds": 840
+  },
+  {
+    "reason": "STATISTICAL_REGRESSION",
+    "canary": {
+      "p95Ms": 9.623,
+      "n": 236,
+      "errors": 12,
+      "revision": "demo-target-2-r-e2ac6f1f"
+    },
+    "paused": false,
+    "latencyTest": {
+      "q": 0.0,
+      "hi": 0.011384,
+      "lo": 0.0,
+      "p95StableMs": 9.525033,
+      "k": 0.0,
+      "tauMs": 34.525033,
+      "n": 235,
+      "status": "OK"
+    },
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.525,
+      "n": 4564,
+      "errors": 0,
+      "revision": "demo-target-2-r-467c8e9f"
+    },
+    "verdict": "ROLLBACK",
+    "detail": "confident the canary is worse than the margin",
+    "window": {
+      "start": "2026-12-24T06:36:00Z",
+      "end": "2026-12-24T06:44:00Z"
+    },
+    "errorTest": {
+      "hi": 0.079877,
+      "margin": 0.02,
+      "lo": 0.02153,
+      "diff": 0.050847,
+      "status": "REGRESSED"
+    },
+    "seq": 15,
+    "stepElapsedSeconds": 900
+  }
+]

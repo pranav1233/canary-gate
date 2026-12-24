@@ -1,0 +1,108 @@
+[
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T11:26:00Z",
+      "end": "2026-12-24T11:25:00Z"
+    },
+    "seq": 5,
+    "stepElapsedSeconds": 360
+  },
+  {
+    "reason": "WINDOW_TOO_SHORT",
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "verdict": "WAIT",
+    "detail": "evaluation window is shorter than one period",
+    "window": {
+      "start": "2026-12-24T11:26:00Z",
+      "end": "2026-12-24T11:26:00Z"
+    },
+    "seq": 6,
+    "stepElapsedSeconds": 420
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 9.5,
+      "n": 32,
+      "errors": 3,
+      "revision": "demo-target-3-r-450cea99"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.55,
+      "n": 570,
+      "errors": 0,
+      "revision": "demo-target-3-r-745eecac"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d32, stable n\u003d570, need 100",
+    "window": {
+      "start": "2026-12-24T11:26:00Z",
+      "end": "2026-12-24T11:27:00Z"
+    },
+    "seq": 7,
+    "stepElapsedSeconds": 480
+  },
+  {
+    "reason": "INSUFFICIENT_SAMPLE",
+    "canary": {
+      "p95Ms": 9.817,
+      "n": 62,
+      "errors": 6,
+      "revision": "demo-target-3-r-450cea99"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.525,
+      "n": 1139,
+      "errors": 0,
+      "revision": "demo-target-3-r-745eecac"
+    },
+    "verdict": "WAIT",
+    "detail": "canary n\u003d62, stable n\u003d1139, need 100",
+    "window": {
+      "start": "2026-12-24T11:26:00Z",
+      "end": "2026-12-24T11:28:00Z"
+    },
+    "seq": 8,
+    "stepElapsedSeconds": 540
+  },
+  {
+    "reason": "HARD_LIMIT_ERROR_RATE",
+    "canary": {
+      "p95Ms": 10.9,
+      "n": 86,
+      "errors": 9,
+      "revision": "demo-target-3-r-450cea99"
+    },
+    "paused": false,
+    "metricFailures": 0,
+    "stepTimeoutSeconds": 1200,
+    "stable": {
+      "p95Ms": 9.55,
+      "n": 1715,
+      "errors": 0,
+      "revision": "demo-target-3-r-745eecac"
+    },
+    "verdict": "ROLLBACK",
+    "detail": "canary error rate 0.10465116279069768 \u003e\u003d ceiling 0.1",
+    "window": {
+      "start": "2026-12-24T11:26:00Z",
+      "end": "2026-12-24T11:29:00Z"
+    },
+    "seq": 9,
+    "stepElapsedSeconds": 600
+  }
+]
