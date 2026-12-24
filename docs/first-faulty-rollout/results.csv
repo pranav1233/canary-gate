@@ -1,0 +1,2 @@
+run,scenario,kind,service,rollout_id,canary_revision,state,finish_reason,started_at,finished_at,seconds,seconds_since_first_canary,total_requests,canary_requests,canary_5xx,client_saturated,infra_failure,note
+1,errors +25pp,HARD_LIMIT,demo-target,r-c6278172,demo-target-r-c6278172,ROLLED_BACK,HARD_LIMIT_ERROR_RATE,2026-12-24T05:07:27.283815241Z,2026-12-24T05:18:04.154023024Z,636.870,602.341,6369,274,65,0,false,

@@ -49,3 +49,21 @@ Three rollouts were started. The first two were stopped by the two bugs above an
 What this shows: the state machine, Cloud Tasks delivery with OIDC to the deterministic URL, the Firestore compare-and-set, Cloud Run traffic shifting, and the Monitoring reads all work together on the real services, and the timing matches the simulation (about 33 minutes for a healthy release).
 
 What it does not show: **it is one healthy release.** It says nothing about the false-rollback rate, and no faulty release has been run on the real services yet. The server-side p95 values (9.5 to 9.99 ms) sit in the same few buckets of the histogram, whose buckets are 10% wide, so differences much smaller than 10% cannot be resolved from this metric. The latency test's threshold (at least 20% and 25 ms above the stable p95) is wider than that.
+
+## First faulty release (2026-12-24)
+
+A one-release check before the full evaluation, run as the Cloud Run Job that the evaluation uses (one scenario, `errors +25pp`, on `demo-target`). It is a smoke test of the whole path, not part of the evaluation's data. The records are in [`first-faulty-rollout/`](first-faulty-rollout) (`requests.csv.gz` is the load generator's log of every request).
+
+| | |
+|---|---|
+| Result | `ROLLED_BACK`, finish reason `HARD_LIMIT_ERROR_RATE`, 636.9 s after the rollout was created (05:07:27 to 05:18:04 UTC); 602.3 s after the canary first served a request |
+| Where it stopped | At the first step, 5% of traffic. The canary never went further. |
+| Deciding numbers | In the window 05:10 to 05:12 UTC the canary had n=70 requests and 18 errors (25.7%), against a hard ceiling of 10%; the stable revision had n=1,130 and 0 errors |
+| What the load generator saw | 6,369 requests in total; 274 answered by the canary (4.3%), of which 65 were 5xx (23.7%, for an injected +25 pp) |
+| Decisions | 4: three WAITs (two `WINDOW_TOO_SHORT`, then the sample check) and the ROLLBACK; the first judgement came 540 s into the step, because a window needs its settle time, its soak time and the 300 s ingestion buffer before it can be read |
+
+What this shows: a faulty release is caught and rolled back on the real services, and the Job's own identity is accepted by the controller and the targets. It also shows the cost of the ingestion buffer: the first read could only happen about 9 minutes after the canary started serving, so a canary at 5% served about 4.3% of all traffic for those minutes.
+
+What it does not show: one run. Whether the harness's four measures hold up over 50 releases is what the evaluation is for.
+
+Also checked in this run: results written to a Cloud Storage bucket mounted in the Job (the header write, the appended row, the report), and resume. A second execution against the same output folder read the finished row, started nothing and left one row in `results.csv`.
