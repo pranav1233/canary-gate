@@ -10,12 +10,12 @@ It is a small portfolio project (Java 21, Spring Boot, Firestore, Cloud Tasks, T
 
 | | |
 |---|---|
-| Decision engine, state machine, Firestore store, GCP adapters, REST API, load generator, evaluation harness | Built. 203 automated tests pass (`mvn verify`). |
+| Decision engine, state machine, Firestore store, GCP adapters, REST API, load generator, evaluation harness | Built. 208 automated tests pass (`mvn verify`), and the script that reads the billing account has its own test (`scripts/tests`). |
 | CI (lint, tests, scans, build) | Runs on GitHub Actions and passes on `main`. |
 | Terraform and the setup / smoke scripts | **Applied to a real project; the smoke test passes** (authentication enforced, services answer). The PowerShell versions and `teardown` have only been dry-run. |
 | Deploy job of the pipeline | Written. Skipped until Workload Identity Federation is applied and the repository variables are set. Never run. |
-| Behaviour against real Cloud Run and Cloud Monitoring | **One healthy rollout completed on the real services** (34 minutes, 5 → 25 → 50 → 100%, 20,804 requests, no errors); see [docs/measurements.md](docs/measurements.md). No faulty release has run there yet, and the metric ingestion delay is still an assumption. |
-| Evaluation results | **None yet.** The only numbers below come from an offline simulation and are labelled as such. |
+| Behaviour against real Cloud Run and Cloud Monitoring | **50 releases ran on the real services** (20 healthy, 30 with injected faults; see [Evaluation](#evaluation)), after one healthy release and one faulty one as checks ([docs/measurements.md](docs/measurements.md)). The metric ingestion delay is still an assumption. |
+| Evaluation results | **Measured on 2026-12-24:** all 30 bad releases rolled back (four of them by timeout, not by detecting the regression), none of 20 healthy releases rolled back; the intervals are wide. Raw data is in [`eval/`](eval). The offline-simulation numbers further down are labelled as such. |
 
 Four things only the real services could show, all fixed, and none of which my tests could see: Google's front end answers `/healthz` on `*.run.app` itself (so authentication can't be checked there); Cloud Monitoring omits trailing zero buckets from latency distributions, which my adapter rejected as malformed; Cloud Monitoring rejects a revision filter that mixes `AND` with `OR`; and Cloud Run's Admin API refuses to create a revision unless the caller can itself read the image, which the controller's service account could not. Each of the last three made a real rollout end in a rollback, which is the fail-safe doing its job, and the first two rollouts did exactly that.
 
@@ -57,7 +57,7 @@ flowchart LR
 | [`controller/`](controller) | REST API (start, inspect, pause, resume, abort), the Cloud Tasks handler, the sweeper and the decision engine. Stateless. `domain` and `decision` are plain Java; everything external sits behind a port interface. |
 | [`loadgen/`](loadgen) | Constant-rate, open-loop traffic generator and the evaluation runner. One cross-platform jar. |
 | [`infra/`](infra) | Terraform: `bootstrap` (budget alert, APIs, registry) and `main` (IAM, Firestore, Tasks, Scheduler, Cloud Run, optional Workload Identity Federation). |
-| [`scripts/`](scripts) | `setup`, `smoke`, `teardown`, each in Bash (`.sh`) and PowerShell (`.ps1`). |
+| [`scripts/`](scripts) | `setup`, `smoke`, `teardown` and `eval`, each in Bash (`.sh`) and PowerShell (`.ps1`). |
 | [`docs/design.md`](docs/design.md) | The approved design: state machine, failure cases, decision rule, IAM, cost, and what is verified versus assumed. [§14](docs/design.md) lists every change made since approval. |
 
 ## How a rollout works
@@ -154,7 +154,7 @@ scripts/smoke.sh    --project YOUR_PROJECT_ID --full # also rolls a faulty relea
 scripts/teardown.sh --project YOUR_PROJECT_ID        # removes everything, then checks that it did
 ```
 
-Every script accepts `--dry-run` (`-DryRun` in PowerShell), which prints what it would do and changes nothing. `setup` shows the cost summary and asks for confirmation before creating anything. `teardown` lists what remains in the project (Cloud Run services, queues, jobs, databases, registries, service accounts, identity pools, the budget) and exits non-zero if anything is left, rather than trusting Terraform. Its checks have been dry-run only so far.
+Every script accepts `--dry-run` (`-DryRun` in PowerShell), which prints what it would do and changes nothing. `setup` shows the cost summary and asks for confirmation before creating anything. `teardown` lists what remains in the project (Cloud Run services and jobs, storage buckets, queues, scheduler jobs, databases, registries, service accounts, identity pools, the budget) and exits non-zero if anything is left, rather than trusting Terraform. If the evaluation bucket still holds results it stops before deleting anything, even with `--yes`, until you copy them (`scripts/eval.sh fetch`) and pass `--discard-results`. Its checks have been dry-run only so far.
 
 To release a new version of the demo target through the controller:
 
@@ -168,7 +168,7 @@ java -jar loadgen/target/loadgen.jar run --url TARGET_URL --rps 10 --duration 24
 
 A rollout needs traffic to judge: without it the step ends with `TIMEOUT_INSUFFICIENT_DATA` and a rollback, by design.
 
-**Security.** The controller and the target are Cloud Run services that require authentication (Cloud Run IAM; the controller also relies on it for its `/internal/*` endpoints). No key files exist anywhere. Each component has its own service account with the narrowest role that works ([design §7](docs/design.md)): the target has none; the controller can administer the target services only, enqueue to one queue, read Monitoring and use Firestore; Cloud Tasks and the loadgen can only invoke.
+**Security.** The controller and the target are Cloud Run services that require authentication (Cloud Run IAM; the controller also relies on it for its `/internal/*` endpoints). No key files exist anywhere. Each component has its own service account with the narrowest role that works ([design §7](docs/design.md)): the target has none; the controller can administer the target services only, enqueue to one queue, read Monitoring and use Firestore; Cloud Tasks can only invoke the controller, and the load generator can only invoke the targets. The evaluation Job's identity (the load generator's) can in addition invoke the controller and write to the one private results bucket.
 
 ## CI/CD
 
@@ -192,9 +192,9 @@ terraform -chdir=infra/main output -json github_actions_variables \
 
 ## Evaluation
 
-Status: **not run yet.** [`loadgen eval`](loadgen) is built and tested against a fake controller; it has never run against real Cloud Run.
+**Run once, in full, on the real services: 50 releases, seed 42, 2026-12-24, 05:24 to 11:54 UTC (6 h 30 min).** It ran as a Cloud Run Job against three demo-target services, three releases at a time, with 10 requests/s of open-loop traffic to each. The controller was the build from commit `9e3a630` and the demo target the build from `1dd0aef`; neither `controller/` nor `target-service/` has changed since. All the data is in [`eval/`](eval).
 
-**Method.** A seeded shuffle (seed 42) of 50 scenarios. For each one the harness resets the target to a healthy stable revision, starts a rollout of a new revision with the scenario's faults through the real controller, drives 10 requests/s of open-loop traffic (a slow canary cannot lower its own request rate), and waits for `COMPLETED` or `ROLLED_BACK`.
+**Method.** A seeded shuffle of 50 scenarios, fixed before the run. For each one the harness resets the target to a healthy stable revision, starts a rollout of a new revision with the scenario's faults through the real controller, drives the traffic (a slow canary cannot lower its own request rate), and waits for `COMPLETED` or `ROLLED_BACK`.
 
 | Class | Fault | Runs |
 |---|---|---|
@@ -203,19 +203,51 @@ Status: **not run yet.** [`loadgen eval`](loadgen) is built and tested against a
 | Bad, statistical path | +6 pp errors (5) or +200 ms (5) | 10 |
 | Bad, subtle | +3 pp errors (5) or +60 ms (5) | 10 |
 
-**Measures** ([design §10](docs/design.md)): percentage of bad releases rolled back, percentage of healthy releases wrongly rolled back (split by reason), time to rollback, and the share of traffic exposed to the bad version. The last is counted from the load generator's own record of the `X-Revision` header of every response, so it does not depend on Cloud Monitoring. Wilson 95% intervals are reported with every proportion. With 20 healthy runs, 0 wrong rollbacks still only bounds the true rate below about 16%. Runs that fail because of infrastructure are recorded and listed, never dropped.
+### Results (measured)
 
-**Estimate, before running** (`java -jar loadgen/target/loadgen.jar eval --plan ...`, which comes from the simulation, so real runs will differ): about 17.5 service-hours, about 6 hours of wall-clock on three parallel target services, about 0.63 million requests. Expected cost $0, at most about $2. The run starts only after the cost is re-estimated and approved.
+| Measure | Result |
+|---|---|
+| Bad releases rolled back | **30 / 30 = 100%** (95% Wilson interval 88.6–100%). None was promoted. |
+| Healthy releases wrongly rolled back | **0 / 20 = 0%** (95% interval 0–16.1%) |
+| Time to rollback, from rollout start | median 11.9 min, p90 21.7, max 35.3 (from the first request the bad version served: median 11.3, p90 21.1) |
+| Share of requests answered by the bad version, over the whole rollout | median 4.6%, mean 5.2%, p90 4.9%, **max 16.8%** |
+| A healthy release | all 20 promoted; median 34.6 min; the canary answered a median 26.1% of requests along the way |
+| Runs that failed for infrastructure reasons | 0 |
+
+"Median" and "p90" are nearest-rank (for an even number of runs the median is the lower of the two middle values); the conventional median of the 30 rollback times is 12.2 min. Traffic exposure is counted from the `X-Revision` header of every response the load generator received, so it does not depend on Cloud Monitoring.
+
+| Scenario | Runs | Rolled back | 95% interval | Median time | Median exposure | How they ended |
+|---|---:|---:|---|---:|---:|---|
+| healthy | 20 | 0 | 0–16% | 34.6 min (promoted) | 26.1% | 20 promoted |
+| errors +25 pp | 10 | 10 | 72–100% | 10.7 min | 4.3% | 10 hard limit |
+| errors +6 pp | 5 | 5 | 57–100% | 12.6 min | 4.5% | 4 statistical test, 1 hard limit |
+| latency +200 ms | 5 | 5 | 57–100% | 12.6 min | 4.6% | 5 statistical test |
+| errors +3 pp | 5 | 5 | 57–100% | 22.7 min | 4.9% | 1 statistical test, **4 timeouts** |
+| latency +60 ms | 5 | 5 | 57–100% | 12.8 min | 4.6% | 5 statistical test |
+
+### What these numbers do not say
+
+- **Four of the 30 rollbacks were not detections.** All four were the +3 pp error releases, rolled back by `TIMEOUT_INCONCLUSIVE`: the test could not show, within the 20-minute step timeout, that the canary was within the 2 pp margin. That is the fail-safe working, and it is counted as a rollback, but it is not the same as seeing the regression. The offline simulation had predicted this (169 of 200 timeouts at +3 pp).
+- **Two bad releases got past the first gate.** In run 21 and run 32 (both +3 pp errors) the canary had 0 errors in about 150 requests in the 5% step's window (Cloud Monitoring said n=151, 0 errors; the load generator's own log of the same window said n=153 and n=146, 0 errors), so the decision was PROMOTE to 25%. Both were rolled back later, which is why they hold the two highest exposures (14.4% and 16.8%). With 150 requests, a 3 pp fault shows no error about 1% of the time, and it happened twice in five runs; across the five +3 pp runs the first 12 minutes showed 2.25% errors against 3.1% afterwards (the split was chosen after seeing the data, so I do not read it as a defect).
+- **The intervals are wide.** With 20 healthy runs, 0 wrong rollbacks only bounds the true rate below about 16%. With 5 runs per fault type, 5/5 only bounds the detection rate above about 57%.
+- **What was not tested.** There is no +1 pp case (the simulation showed it is promoted about half the time, which is why the subtle class starts at +3 pp, [design §14](docs/design.md)). The faults are errors and added latency on one synthetic app with a 0% baseline error rate, a p95 near 10 ms and constant traffic. Real applications have noisier baselines, daily load patterns and other kinds of failure.
+- **The unreadable-metrics and stale-data paths never fired.** The 553 decision records contain no metric read failure and no stale-data wait, so those paths are covered by the tests and the simulation, not by this run.
+- **Time and cost.** The estimate before the run, from the simulation, was 17.5 service-hours and about 5.8 hours; the run used 18.7 service-hours and took 6 h 30 min. I have not read the bill, and will not state a cost until I have: the expectation is $0 on the free tiers, and at most about $2 by the arithmetic in [design §8.2](docs/design.md).
+
+The 553 decisions: 263 WAIT `WINDOW_TOO_SHORT`, 120 WAIT `INSUFFICIENT_SAMPLE`, 78 WAIT `INCONCLUSIVE`, 62 PROMOTE, 15 ROLLBACK `STATISTICAL_REGRESSION`, 11 `HARD_LIMIT_ERROR_RATE`, 4 `TIMEOUT_INCONCLUSIVE`.
+
+### Raw data and how to reproduce
+
+[`eval/results.csv`](eval/results.csv) has one row per release; `eval/runs/run-NNN/` holds the load generator's request log (`requests.csv.gz`), the controller's rollout record (`rollout.json`) and every decision record (`decisions.json`); [`eval/report.md`](eval/report.md) is the report the Job wrote when it finished. `java -jar loadgen/target/loadgen.jar report --dir eval` rebuilds the same tables from `results.csv` (apart from the seed, targets and image, which only the run knows). For all 50 runs the request log, the rollout record and `results.csv` agree on totals, canary requests and outcome.
 
 ```bash
-java -jar loadgen/target/loadgen.jar eval --controller CONTROLLER_URL --targets demo-target=URL,demo-target-2=URL,demo-target-3=URL \
-  --image TARGET_IMAGE --out eval --impersonate LOADGEN_SERVICE_ACCOUNT --seed 42
-java -jar loadgen/target/loadgen.jar report --dir eval
+scripts/setup.sh    --project YOUR_PROJECT_ID --with-eval   # PowerShell: scripts/setup.ps1 -Project ... -WithEval
+scripts/eval.sh start  --project YOUR_PROJECT_ID            # about 6 to 7 hours; it runs in Google's cloud, not on your machine
+scripts/eval.sh status --project YOUR_PROJECT_ID
+scripts/eval.sh fetch  --project YOUR_PROJECT_ID            # copies the results to eval/ (teardown deletes the bucket)
 ```
 
-Raw data (`results.csv`, and per run the request log, the rollout JSON and the decision records) will be committed under `eval/`, so the tables can be recomputed from it. A run can be resumed from `results.csv`.
-
-**Run it from a machine that stays awake and online for the whole run.** While measuring on a laptop, its sleep froze background processes and shifted every timestamp by minutes ([measurements](docs/measurements.md)). Six hours of that would invalidate the run.
+The Job resumes from `results.csv`, so starting it again after a failure continues instead of repeating. Running from a laptop (`loadgen eval ... --impersonate SA`) still works, but it is not advisable for six hours: while I was measuring, a laptop's sleep froze background processes and shifted timestamps by minutes ([measurements](docs/measurements.md)).
 
 ### Offline simulation (not the evaluation)
 
@@ -233,14 +265,14 @@ Two simulated rows are the costs of failing safe, and they are not hidden: with 
 
 ## Limitations
 
-- **Still unmeasured.** The 300 s ingestion buffer (one live sample showed about 7 s, which is not enough to change it), Cloud Tasks name de-duplication and Cloud Run's `etag` behaviour are assumptions with fallbacks ([design §12](docs/design.md), [measurements](docs/measurements.md)). Some defaults may need to change after the first real rollouts, before the evaluation is frozen.
-- **Small regressions are slow to judge.** The test needs enough requests to be confident. At 10 requests/s and a 5% first step, a +3 pp regression usually ends in a timeout rollback, and a +1 pp one cannot be promoted reliably (see above). Promoting needs confidence that the difference is below the margin, which takes more data than rolling back.
-- **Little real-world evidence yet.** One healthy release has completed on the real services. No faulty release has been run there, so every claim about catching bad releases rests on the offline simulation until the evaluation runs.
+- **Still unmeasured.** The 300 s ingestion buffer (one live sample showed about 7 s, which is not enough to change it; none of the 553 evaluation decisions hit the stale-data or unreadable-metrics path, so the buffer was never short enough to be noticed, which is not the same as being right-sized), Cloud Tasks name de-duplication and Cloud Run's `etag` behaviour are assumptions with fallbacks ([design §12](docs/design.md), [measurements](docs/measurements.md)).
+- **Small regressions are slow to judge, and can pass the first step.** The test needs enough requests to be confident. At 10 requests/s and a 5% first step, the measured +3 pp releases ended in a timeout rollback 4 times out of 5, and two of the five were promoted from 5% to 25% before being caught, because their canary happened to show no errors in about 150 requests ([Evaluation](#evaluation)). A +1 pp regression was not tried; the simulation says it is promoted about half the time. Promoting needs confidence that the difference is below the margin, which takes more data than rolling back.
+- **One evaluation, one synthetic app.** 50 releases in one run, on a demo service with a 0% baseline error rate, a p95 near 10 ms and constant traffic. 20 healthy releases cannot rule out a false-rollback rate up to about 16%, and each fault type has 5 runs. I have not repeated the run, so I cannot say how much the figures vary between runs.
 - **Low traffic means rollback.** A healthy release that never reaches 100 canary requests in a step is rolled back at the timeout. That is the fail-safe, and it is also a cost.
 - **A healthy release takes about half an hour**, mostly because Cloud Monitoring data arrives minutes late.
 - **Only HTTP 5xx counts as an error.** 4xx are treated as the caller's fault. Requests that fail before reaching the container (rejected for authentication, or at the instance cap) may not appear in the metrics the controller reads; I have not verified this.
 - **Comparison needs a healthy stable revision.** If both revisions are degraded, the comparison cannot see it; only the hard limits apply.
-- **Cold starts.** The canary receives 5% of traffic first. If its first requests hit a cold instance, its p95 is inflated against the stable revision's. I have not measured how much; a real run will show whether the latency test needs a warm-up allowance.
+- **Cold starts.** The canary receives 5% of traffic first. If its first requests hit a cold instance, its p95 is inflated against the stable revision's. No healthy release was rolled back for latency in the evaluation, so a cold start did not cause a false rollback there, but I did not isolate or measure the effect.
 - **Scope.** One region, one project, one active rollout per service, services from an allowlist. There is no bake period after 100% (the old revision stays at 0% for a manual rollback).
 - **A rollback that cannot be applied** (permissions removed, stable revision deleted) is retried forever with an ERROR log. Nothing pages anyone.
 - **Authentication is Cloud Run IAM only.** Anyone with `run.invoker` on the controller can call every endpoint, including `/internal/*`. There is no per-user authorization.
@@ -266,7 +298,8 @@ controller/       domain/ decision/ service/ ports/ adapters/{firestore,gcp,sim}
 loadgen/          load generator and evaluation runner
 infra/bootstrap/  Terraform: budget, APIs, registry (run first)
 infra/main/       Terraform: IAM, Firestore, Tasks, Scheduler, Cloud Run, optional WIF
-scripts/          setup, smoke, teardown (.sh and .ps1)
+scripts/          setup, smoke, teardown, eval (.sh and .ps1); tests/ for the billing lookup
+eval/             raw data of the evaluation (results.csv, report.md, one folder per release)
 docs/             design.md, simulation.md, simulation-data.csv
 .github/          CI workflow, Dependabot
 ```

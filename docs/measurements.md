@@ -67,3 +67,13 @@ What this shows: a faulty release is caught and rolled back on the real services
 What it does not show: one run. Whether the harness's four measures hold up over 50 releases is what the evaluation is for.
 
 Also checked in this run: results written to a Cloud Storage bucket mounted in the Job (the header write, the appended row, the report), and resume. A second execution against the same output folder read the finished row, started nothing and left one row in `results.csv`.
+
+## The evaluation run as a Cloud Run Job (2026-12-24)
+
+The results are in the README's [Evaluation](../README.md#evaluation) section and `eval/`. What the run also showed about the machinery:
+
+- **ID tokens stayed valid for the whole run.** Google ID tokens last one hour; the Job ran for 6 h 30 min, calling the controller and three targets with tokens taken from its own service account, and no run failed for an authentication reason (`infra_failure` is false for all 50). The unit tests for the token cache (`IdTokenSourceTest`) had checked the refresh logic against a fake provider before the run.
+- **A Cloud Storage bucket mounted in the Job held up.** Each release's folder and one appended row in `results.csv` were written as the run went; all 50 rows and 150 files were intact when fetched. Resume was checked on the one-release run, not by killing the long run.
+- **No metric read failed.** None of the 553 decision records has a metric read failure or a stale-data wait. This does not measure the ingestion delay: it only says the 300 s buffer never produced an unreadable or stale window.
+- **Three rollouts ran at the same time on one controller** (maximum 2 instances) without a rollout interfering with another's state; each service has its own rollout and its own `seq`.
+- **The time estimate was low by about 12%.** The simulation predicted 17.5 service-hours and 5.8 hours; the run used 18.7 and 6 h 30 min.
