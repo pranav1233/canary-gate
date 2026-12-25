@@ -60,24 +60,6 @@ run terraform -chdir="$BOOTSTRAP_DIR" destroy -input=false -auto-approve \
 
 FAILED=0
 
-# check_empty LABEL COMMAND...: PASS if the command prints nothing.
-check_empty() {
-  local label="$1"
-  shift
-  local left
-  if [ "$DRY_RUN" = 1 ]; then
-    printf '[dry-run] would check: %s\n' "$label"
-    return
-  fi
-  left="$("$@" 2>&1 || true)"
-  if [ -z "$left" ]; then
-    printf 'PASS  %s\n' "$label"
-  else
-    printf 'FAIL  %s still has:\n%s\n' "$label" "$left"
-    FAILED=1
-  fi
-}
-
 log "Verifying that nothing is left in $PROJECT_ID"
 check_empty "Cloud Run services" gcloud run services list --project "$PROJECT_ID" --region "$REGION" --format='value(name)'
 check_empty "Cloud Run jobs" gcloud run jobs list --project "$PROJECT_ID" --region "$REGION" --format='value(name)'
@@ -87,7 +69,8 @@ check_empty "Cloud Scheduler jobs" gcloud scheduler jobs list --project "$PROJEC
 check_empty "Firestore databases" gcloud firestore databases list --project "$PROJECT_ID" --format='value(name)'
 check_empty "Artifact Registry repositories" gcloud artifacts repositories list --project "$PROJECT_ID" --location "$REGION" --format='value(name)'
 check_empty "Service accounts (cg-*)" gcloud iam service-accounts list --project "$PROJECT_ID" --filter='email~^cg-' --format='value(email)'
-check_empty "Workload Identity pools" gcloud iam workload-identity-pools list --project "$PROJECT_ID" --location global --format='value(name)'
+# Every project has two pools that Google manages (named ...system.id.goog); they are not ours to remove.
+check_empty "Workload Identity pools" gcloud iam workload-identity-pools list --project "$PROJECT_ID" --location global --filter='NOT name:system.id.goog' --format='value(name)'
 check_empty "Budgets" gcloud billing budgets list --billing-account "$BILLING_ACCOUNT" --billing-project "$PROJECT_ID" --filter="displayName~canary-gate.*$PROJECT_ID" --format='value(name)'
 
 if [ "$DRY_RUN" != 1 ]; then

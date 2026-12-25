@@ -62,12 +62,26 @@ Invoke-Run 'terraform' @("-chdir=$script:BootstrapDir", 'destroy', '-input=false
 
 $script:Failed = $false
 
-# PASS if the command prints nothing.
+# PASS if the command succeeds and prints nothing on stdout. Anything on stdout is a leftover. A command
+# that fails is a FAIL too ("could not be checked"), never a PASS. stderr is ignored when the command
+# succeeds: gcloud writes "Listed 0 items." and "Listing items under project ..." there, which are not
+# leftovers.
 function Test-Empty([string]$Label, [string]$Exe, [string[]]$Arguments) {
     if ($script:DryRun) { Write-Host "[dry-run] would check: $Label"; return }
-    $left = (& $Exe @Arguments 2>&1 | Out-String).Trim()
-    if (-not $left) { Write-Host "PASS  $Label" }
-    else { Write-Host "FAIL  $Label still has:`n$left"; $script:Failed = $true }
+    $errFile = [System.IO.Path]::GetTempFileName()
+    try {
+        $left = (& $Exe @Arguments 2>$errFile | Out-String).Trim()
+        $code = $LASTEXITCODE
+        if ($code -ne 0) {
+            $why = (Get-Content -Raw -ErrorAction SilentlyContinue $errFile)
+            if ($why -and $why.Length -gt 400) { $why = $why.Substring(0, 400) }
+            Write-Host "FAIL  $Label could not be checked (exit $code): $why"
+            $script:Failed = $true
+        }
+        elseif ($left) { Write-Host "FAIL  $Label still has:`n$left"; $script:Failed = $true }
+        else { Write-Host "PASS  $Label" }
+    }
+    finally { Remove-Item -Force -ErrorAction SilentlyContinue $errFile }
 }
 
 Write-Step "Verifying that nothing is left in $Project"
@@ -79,7 +93,8 @@ Test-Empty 'Cloud Scheduler jobs' 'gcloud' @('scheduler', 'jobs', 'list', '--pro
 Test-Empty 'Firestore databases' 'gcloud' @('firestore', 'databases', 'list', '--project', $Project, '--format=value(name)')
 Test-Empty 'Artifact Registry repositories' 'gcloud' @('artifacts', 'repositories', 'list', '--project', $Project, '--location', $Region, '--format=value(name)')
 Test-Empty 'Service accounts (cg-*)' 'gcloud' @('iam', 'service-accounts', 'list', '--project', $Project, '--filter=email~^cg-', '--format=value(email)')
-Test-Empty 'Workload Identity pools' 'gcloud' @('iam', 'workload-identity-pools', 'list', '--project', $Project, '--location', 'global', '--format=value(name)')
+# Every project has two pools that Google manages (named ...system.id.goog); they are not ours to remove.
+Test-Empty 'Workload Identity pools' 'gcloud' @('iam', 'workload-identity-pools', 'list', '--project', $Project, '--location', 'global', '--filter=NOT name:system.id.goog', '--format=value(name)')
 Test-Empty 'Budgets' 'gcloud' @('billing', 'budgets', 'list', "--billing-account=$billingAccount", "--billing-project=$Project", "--filter=displayName~canary-gate.*$Project", '--format=value(name)')
 
 if (-not $DryRun) {

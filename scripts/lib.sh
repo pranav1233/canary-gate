@@ -103,6 +103,33 @@ tf_output() {
   terraform -chdir="$1" output -raw "$2"
 }
 
+# check_empty LABEL COMMAND...: PASS if the command succeeds and prints nothing on stdout. Anything on
+# stdout is a leftover. A command that fails is a FAIL too ("could not be checked"), never a PASS.
+# stderr is ignored when the command succeeds: gcloud writes "Listed 0 items." and "Listing items
+# under project ..." there, which are not leftovers. Sets FAILED=1 on any FAIL.
+FAILED="${FAILED:-0}"
+check_empty() {
+  local label="$1"
+  shift
+  if [ "$DRY_RUN" = 1 ]; then
+    printf '[dry-run] would check: %s\n' "$label"
+    return
+  fi
+  local left errfile rc=0
+  errfile="$(mktemp)"
+  left="$("$@" 2>"$errfile")" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf 'FAIL  %s could not be checked (exit %s): %s\n' "$label" "$rc" "$(head -c 400 "$errfile")"
+    FAILED=1
+  elif [ -n "$left" ]; then
+    printf 'FAIL  %s still has:\n%s\n' "$label" "$left"
+    FAILED=1
+  else
+    printf 'PASS  %s\n' "$label"
+  fi
+  rm -f "$errfile"
+}
+
 # billing_account PROJECT: the billing account ID linked to the project (like 012345-6789AB-CDEF01).
 # The Cloud Billing API rate-limits, and a blank answer handed to Terraform would replace the budget
 # with a blank account: the old budget is deleted and the new one cannot be created. So ask again a

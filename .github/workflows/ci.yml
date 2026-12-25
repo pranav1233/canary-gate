@@ -79,7 +79,9 @@ jobs:
       - name: shellcheck
         run: shellcheck -x -P SCRIPTDIR scripts/*.sh scripts/tests/*.sh
       - name: Script tests
-        run: scripts/tests/billing_account_test.sh
+        run: |
+          scripts/tests/billing_account_test.sh
+          scripts/tests/check_empty_test.sh
 
       - name: PSScriptAnalyzer
         shell: pwsh
